@@ -30,88 +30,33 @@ VYSH is a command shell first. Built-in informational output is rendered with a 
 
 ## Install VYSH Alpha
 
-VYSH can be installed from the GitHub source archive on Zorin OS 18 and other supported Linux distributions, as well as Termux. The installer detects the Linux distribution and CPU architecture, checks required tools and the writable install directory, builds locally with Cargo, and installs to `~/.local/bin` by default on Linux. It does not require root privileges.
+VYSH uses a universal `curl` installer on Linux. On supported glibc systems, it downloads a prebuilt executable from the latest GitHub Release, verifies its SHA-256 checksum, and installs it to `~/.local/bin` by default. Rust and Cargo are not needed for this installation path.
 
-### Linux distributions
-
-The source installer targets Linux distributions broadly rather than a fixed distro list. It detects the distribution through `/etc/os-release` for prerequisite hints, detects the CPU architecture at runtime, and builds natively with the Rust toolchain already installed. It is intended to work on mainstream glibc and musl-based Linux distributions when their Rust toolchain and native build dependencies are available. It does not require root privileges to build or install VYSH.
-
-Install the build tools with your distribution's package manager. Examples:
-
-**Debian, Ubuntu, Zorin OS, Linux Mint, Pop!_OS, elementary OS**
-
-    sudo apt update
-    sudo apt install build-essential curl ca-certificates tar rustc cargo
-
-**Fedora**
-
-    sudo dnf install gcc gcc-c++ make curl ca-certificates tar rust cargo
-
-**RHEL, CentOS Stream, Rocky Linux, AlmaLinux**
-
-    sudo dnf groupinstall "Development Tools"
-    sudo dnf install curl ca-certificates tar rust cargo
-
-**Arch Linux, Manjaro, EndeavourOS**
-
-    sudo pacman -S --needed base-devel curl ca-certificates tar rust
-
-**openSUSE / SUSE**
-
-    sudo zypper install -t pattern devel_basis
-    sudo zypper install curl ca-certificates tar rust cargo
-
-**Alpine Linux**
-
-    sudo apk add build-base curl ca-certificates tar rust cargo
-
-**Void Linux**
-
-    sudo xbps-install -S base-devel curl ca-certificates tar rust cargo
-
-**Gentoo**
-
-    sudo emerge --ask sys-devel/gcc net-misc/curl app-arch/tar dev-lang/rust
-
-**Termux**
-
-    pkg install rust clang curl tar
-
-If your distribution does not package a recent enough Rust version, install the stable toolchain with [rustup](https://rustup.rs). On NixOS, use a development shell with `rustc`, `cargo`, a C compiler, `curl`, and `tar`; on Guix, use an equivalent `guix shell`.
-
-Then download and run the installer:
-
-    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
-    sh install-vysh.sh
-
-The installer reports the detected platform, distribution, architecture, toolchain versions, and missing prerequisites. It never installs packages automatically or invokes sudo. You can inspect the script before executing it.\n\nDownload first so you can inspect the script before running it:
-
-    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
-    less install-vysh.sh
-    sh install-vysh.sh
-
-Quick install (runs the published Alpha installer directly):
+Quick install:
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
 
-Custom prefix:
+The installer supports x86_64 and aarch64 Linux systems when a matching release asset is available. It detects Alpine Linux and uses the source-build path because Alpine uses musl rather than the glibc runtime used by the current release binaries. Termux also uses the source-build path.
 
-    sh install-vysh.sh --prefix "$HOME/.local"
+For Alpine, Termux, or an intentional source build, install Rust/Cargo and a native compiler first, then run:
 
-Termux requires Rust and the native build tools first:
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --source
 
-    pkg install rust git clang
+Examples of prerequisites:
 
-The installer supports Linux, including Zorin OS 18, and Termux. It requires `curl` or `wget`, `tar`, `mktemp`, standard file utilities, `rustc`, and `cargo`. On Linux it detects the distribution from `/etc/os-release`. It does not install system dependencies automatically. The uninstall script also detects the Termux prefix automatically.
+- Alpine: `apk add build-base rust cargo curl tar`
+- Termux: `pkg install rust clang curl tar`
 
-Uninstall:
+Options:
+
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --prefix "$HOME/.local"
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --source
+
+The installer does not invoke `sudo`, does not change the login shell, and verifies downloaded release archives before installing them. If the repository has not published a matching release asset yet, the prebuilt installation cannot complete until the first binary release is published.
+
+To uninstall:
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh | sh
-
-Or inspect the script first:
-
-    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh -o uninstall-vysh.sh
-    sh uninstall-vysh.sh
 
 ## Update VYSH
 
