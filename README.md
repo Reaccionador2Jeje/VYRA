@@ -7,7 +7,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 ## Implemented
 
 - Rust interactive read/evaluate loop.
-- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, and `update`.
+- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, `read`, `source`, `.`, `logout`, and `update`.
 - File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `find`, `ln`, `du`, `file`, `ps`, `free`, `uptime`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.
 - Text tools: `grep`, `sort`, `uniq`, `cut`, and `printf`.
 - Environment and session tools: `which`, `whereis`, `printenv`, `history`, `alias`, `unalias`, `pushd`, `popd`, and `dirs`.
@@ -16,7 +16,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - Shell startup flags: `-i`, `-l` / `--login`, `-c`, `--help`, and `--version`.
 - `type COMMAND...` and `which COMMAND...` to identify built-ins and executables found through `PATH`.
 - Environment expansion: `$NAME`, `${NAME}`, and `$?` outside single quotes, plus `~` at the beginning of a word. The last command status is tracked for built-ins `true`, `false`, `test`, and external programs.
-- Environment built-ins: `set NAME VALUE`, `export NAME=VALUE`, `unset NAME...`, `env`, and `printenv`.
+- Environment built-ins: `set NAME VALUE`, `export NAME=VALUE`, `unset NAME...`, `env`, `printenv`, and script loading with `source FILE` / `. FILE`.
 - Quoted arguments and escaped characters; single quotes suppress variable expansion.
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
