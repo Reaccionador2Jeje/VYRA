@@ -444,6 +444,19 @@ fn resolve_executable(name: &str) -> Option<PathBuf> {
     None
 }
 
+fn configured_login_shell() -> Option<PathBuf> {
+    let username = env::var("USER").or_else(|_| env::var("USERNAME")).ok()?;
+    let passwd = fs::read_to_string("/etc/passwd").ok()?;
+    passwd.lines().find_map(|line| {
+        let mut fields = line.split(':');
+        if fields.next()? != username {
+            return None;
+        }
+        let shell = fields.nth(5)?;
+        (!shell.is_empty()).then(|| PathBuf::from(shell))
+    })
+}
+
 fn render_vaf(source: &str) {
     match vaf::Document::parse(source) {
         Ok(document) => println!("{}", document.render(ansi::enabled())),
@@ -497,11 +510,21 @@ fn update_vysh(args: &[String]) {
         return;
     };
 
+    let login_shell = configured_login_shell();
+    let updates_default_shell = login_shell.as_ref().is_some_and(|shell| {
+        let shell_path = fs::canonicalize(shell).unwrap_or_else(|_| shell.clone());
+        let executable_path = fs::canonicalize(&executable).unwrap_or_else(|_| executable.clone());
+        shell_path == executable_path
+    });
+
     if check_only {
         outln!("Installed VYSH version: {VERSION}");
         outln!("Update channel: Alpha (main)");
         outln!("Installation prefix: {}", prefix.display());
         outln!("The Alpha channel tracks GitHub main. Run 'update' to fetch and rebuild the latest source.");
+        if updates_default_shell {
+            outln!("VYSH is your configured login shell; updates will replace the same executable and preserve that setting.");
+        }
         outln!("Version numbers may stay unchanged between development commits.");
         return;
     }
@@ -542,7 +565,21 @@ fn update_vysh(args: &[String]) {
     let result = Command::new("sh").arg(&script).arg("--prefix").arg(prefix).status();
     let _ = fs::remove_dir_all(&temp_dir);
     match result {
-        Ok(status) if status.success() => renderer::info("Update installed. Start a new VYSH session to use the new binary."),
+        Ok(status) if status.success() => {
+            renderer::info("Update installed. Start a new VYSH session to use the new binary.");
+            if updates_default_shell {
+                let still_registered = login_shell.as_ref().is_some_and(|shell| {
+                    fs::read_to_string("/etc/shells")
+                        .map(|contents| contents.lines().any(|line| line.trim() == shell.to_string_lossy()))
+                        .unwrap_or(false)
+                });
+                if executable.is_file() && still_registered {
+                    renderer::info("Your default login shell remains VYSH; its path is unchanged. No chsh command is needed.");
+                } else {
+                    renderer::error("VYSH was your default login shell, but its registration could not be verified. Check /etc/passwd and /etc/shells before logging out.");
+                }
+            }
+        },
         Ok(status) => renderer::error(&format!("update failed ({status})")),
         Err(error) => renderer::error(&format!("could not run installer: {error}")),
     }
