@@ -18,6 +18,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Validate installer scripts
+        run: sh -n install.sh uninstall.sh
       - name: Format sources
         run: cargo fmt --all
       - name: Run tests
