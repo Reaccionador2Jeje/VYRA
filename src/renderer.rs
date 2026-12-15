@@ -55,6 +55,9 @@ pub fn help() {
     println!("  {}  render the built-in VAF artwork", ansi::rgb("art", 120, 210, 255));
     println!("  {}  render a VAF document", ansi::rgb("vaf FILE", 120, 210, 255));
     println!("  {}  identify a built-in or external command", ansi::rgb("type COMMAND...", 120, 210, 255));
+    println!("  {}  set a persistent environment variable", ansi::rgb("set NAME VALUE", 120, 210, 255));
+    println!("  {}  remove environment variables", ansi::rgb("unset NAME...", 120, 210, 255));
+    println!("  {}  list environment variables", ansi::rgb("env", 120, 210, 255));
     println!("  {}  leave VYSH", ansi::rgb("exit", 120, 210, 255));
     println!("  {}  list registered login shells", ansi::rgb("shells", 120, 210, 255));
     println!("  {}  change the default login shell", ansi::rgb("default-shell SHELL", 120, 210, 255));
