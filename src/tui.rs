@@ -1,10 +1,119 @@
-use crate::canvas::{Canvas,Color};
-use crossterm::{cursor,event::{self,Event,KeyCode},execute,queue,style::{Color as TC,Print,ResetColor,SetForegroundColor},terminal::{self,Clear,ClearType,EnterAlternateScreen,LeaveAlternateScreen}};
-use std::{fs,io::{self,stdout,Write},time::Duration};
+use crossterm::{
+    cursor,
+    event::{self, Event, KeyCode},
+    execute, queue,
+    style::{Color, Print, ResetColor, SetForegroundColor},
+    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
+};
+use std::io::{self, stdout, Write};
+use std::time::Duration;
+
 struct Screen;
-impl Screen{fn enter()->io::Result<Self>{terminal::enable_raw_mode()?;if let Err(e)=execute!(stdout(),EnterAlternateScreen,cursor::Hide){let _=terminal::disable_raw_mode();return Err(e);}Ok(Self)}}
-impl Drop for Screen{fn drop(&mut self){let _=execute!(stdout(),ResetColor,cursor::Show,LeaveAlternateScreen);let _=terminal::disable_raw_mode();}}
-pub fn launch()->io::Result<()>{let _screen=Screen::enter()?;let mut out=stdout();let mut selected=0usize;let items=["Drawing Studio","Command reference","About VYSH"];loop{let(width,height)=terminal::size()?;queue!(out,Clear(ClearType::All),cursor::MoveTo(0,0))?;write_at(&mut out,2,1,"VYSH  /  TERMINAL WORKSPACE",Color(105,210,255))?;write_at(&mut out,2,3,"THE ART OF COMMAND",Color(210,155,255))?;write_at(&mut out,2,5,"Navigate with ↑ ↓, Enter to open, Q to return to the shell.",Color(155,165,185))?;for(i,item)in items.iter().enumerate(){let y=8+i as u16*3;let color=if i==selected{Color(255,115,195)}else{Color(190,200,220)};let marker=if i==selected{"▶"}else{" "};write_at(&mut out,5,y,&format!("{marker}  {item}"),color)?;if i==selected{write_at(&mut out,9,y+1,match i{0=>"Create terminal drawings and export them as VAF files.",1=>"Review the commands available in this shell.",_=>"VYSH is an independent experimental shell by AtDev."},Color(130,145,170))?;}}write_at(&mut out,2,height.saturating_sub(2),&format!("{width}x{height}  •  VYSH TUI"),Color(100,115,140))?;out.flush()?;if event::poll(Duration::from_millis(250))?{if let Event::Key(key)=event::read()?{match key.code{KeyCode::Char('q')|KeyCode::Esc=>break,KeyCode::Up=>selected=selected.saturating_sub(1),KeyCode::Down=>selected=(selected+1).min(items.len()-1),KeyCode::Char('d')=>drawing_studio(&mut out)?,KeyCode::Enter if selected==0=>drawing_studio(&mut out)?,KeyCode::Enter if selected==1=>{queue!(out,Clear(ClearType::All))?;write_at(&mut out,2,2,"COMMAND REFERENCE",Color(105,210,255))?;for(i,line)in ["help  pwd  cd  echo  clear  version","art  vaf FILE  draw  tui  update","set NAME VALUE  unset NAME  env","shells  default-shell SHELL  switch-shell SHELL","","Press any key to return. Q exits the workspace."].iter().enumerate(){write_at(&mut out,2,5+i as u16,line,Color(195,200,220))?;}out.flush()?;let _=event::read()?;},KeyCode::Enter if selected==2=>{queue!(out,Clear(ClearType::All))?;write_at(&mut out,2,2,"VYSH — THE ART OF COMMAND",Color(210,155,255))?;write_at(&mut out,2,4,"An independent, terminal-first shell built with Rust.",Color(195,200,220))?;write_at(&mut out,2,5,"Its visual language combines ANSI color, Canvas and VAF.",Color(195,200,220))?;write_at(&mut out,2,8,"Press any key to return.",Color(130,145,170))?;out.flush()?;let _=event::read()?;},_=>{}}}}}Ok(())}
-pub fn drawing()->io::Result<()>{let _screen=Screen::enter()?;let mut out=stdout();drawing_studio(&mut out)}
-fn drawing_studio(out:&mut impl Write)->io::Result<()>{let(cols,rows)=terminal::size()?;let width=usize::from(cols.saturating_sub(4)).clamp(10,100);let height=usize::from(rows.saturating_sub(8)).clamp(4,50);let mut canvas=Canvas::new(width,height);let palette=[Color(255,105,190),Color(100,210,255),Color(170,130,255),Color(120,230,180),Color(255,190,90),Color(235,235,245)];let mut color_index=0usize;let(mut x,mut y)=(width/2,height/2);let mut anchor:Option<(usize,usize)>=None;let mut line_mode=false;let mut notice=String::from("Ready — move the cursor and draw.");loop{queue!(out,Clear(ClearType::All))?;write_at(out,2,0,"VYSH DRAWING STUDIO",Color(105,210,255))?;write_at(out,2,1,"Arrows: move   Space: draw   X: erase   L: line tool   C: clear",Color(175,185,205))?;write_at(out,2,2,"1-6: color   S: save .vaf   Q/Esc: return",Color(175,185,205))?;queue!(out,cursor::MoveTo(2,4),Print(canvas.render(true)))?;let current=palette[color_index];queue!(out,cursor::MoveTo((x+2).min(usize::from(cols.saturating_sub(1)))as u16,(y+4).min(usize::from(rows.saturating_sub(2)))as u16),SetForegroundColor(TC::Rgb{r:current.0,g:current.1,b:current.2}),Print("▉"),ResetColor)?;write_at(out,2,rows.saturating_sub(2),&format!("Tool: {}   Color: {}   {}",if line_mode{"LINE"}else{"BRUSH"},color_index+1,notice),current)?;out.flush()?;if event::poll(Duration::from_millis(250))?{if let Event::Key(key)=event::read()?{match key.code{KeyCode::Esc|KeyCode::Char('q')=>break,KeyCode::Up=>y=y.saturating_sub(1),KeyCode::Down=>y=(y+1).min(height-1),KeyCode::Left=>x=x.saturating_sub(1),KeyCode::Right=>x=(x+1).min(width-1),KeyCode::Char(' ')=>{if line_mode{if let Some((ax,ay))=anchor.take(){canvas.line(ax,ay,x,y,'█',Some(current));notice="Line drawn.".into();}else{anchor=Some((x,y));notice="Choose endpoint and press Space.".into();}}else{canvas.put(x,y,'█',Some(current));notice="Pixel placed.".into();}},KeyCode::Char('x')|KeyCode::Backspace=>{canvas.put(x,y,' ',None);notice="Pixel erased.".into();},KeyCode::Char('l')=>{line_mode=!line_mode;anchor=None;notice=if line_mode{"Line tool enabled.".into()}else{"Brush tool enabled.".into()};},KeyCode::Char('c')=>{canvas=Canvas::new(width,height);anchor=None;notice="Canvas cleared.".into();},KeyCode::Char('s')=>{let path="vysh-drawing.vaf";notice=match fs::write(path,canvas.to_vaf()){Ok(())=>format!("Saved {path} — render with: vaf {path}"),Err(e)=>format!("Save failed: {e}")};},KeyCode::Char(ch @ '1'..='6')=>{color_index=(ch as usize)-('1' as usize);notice=format!("Palette color {} selected.",color_index+1);},_=>{}}}}}Ok(())}
-fn write_at(out:&mut impl Write,x:u16,y:u16,text:&str,color:Color)->io::Result<()>{queue!(out,cursor::MoveTo(x,y),SetForegroundColor(TC::Rgb{r:color.0,g:color.1,b:color.2}),Print(text),ResetColor)}
+impl Screen {
+    fn enter() -> io::Result<Self> {
+        terminal::enable_raw_mode()?;
+        if let Err(error) = execute!(stdout(), EnterAlternateScreen, cursor::Hide) {
+            let _ = terminal::disable_raw_mode();
+            return Err(error);
+        }
+        Ok(Self)
+    }
+}
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = execute!(stdout(), ResetColor, cursor::Show, LeaveAlternateScreen);
+        let _ = terminal::disable_raw_mode();
+    }
+}
+
+const COMMANDS: &[(&str, &str, &str)] = &[
+    ("help", "Reference", "Show the complete VYSH command reference."),
+    ("pwd", "Navigation", "Print the current working directory."),
+    ("cd", "Navigation", "Change the current directory."),
+    ("ls", "Files", "List directory entries with VYSH styling."),
+    ("tree", "Files", "Display a directory as an ASCII tree."),
+    ("find", "Files", "Search directory trees by name or type."),
+    ("grep", "Text", "Search text streams and files."),
+    ("history", "Session", "Browse the saved command history."),
+    ("alias", "Session", "Create and inspect command shortcuts."),
+    ("ps", "System", "Inspect processes on supported systems."),
+    ("free", "System", "Display memory information."),
+    ("uptime", "System", "Display system uptime."),
+    ("art", "Visual", "Render the built-in VYSH ASCII composition."),
+    ("vaf FILE", "Visual", "Render a VYSH Art Format document."),
+    ("update", "System", "Update the VYSH installation."),
+];
+
+pub fn launch() -> io::Result<()> {
+    let _screen = Screen::enter()?;
+    let mut out = stdout();
+    let mut selected = 0usize;
+    let mut category = 0usize;
+    let categories = ["All", "Navigation", "Files", "Text", "Session", "System", "Visual"];
+
+    loop {
+        let (width, height) = terminal::size()?;
+        queue!(out, Clear(ClearType::All), cursor::MoveTo(0, 0))?;
+        write_at(&mut out, 2, 1, "VYSH  /  COMMAND ATLAS", Color::Rgb { r: 100, g: 210, b: 255 })?;
+        write_at(&mut out, 2, 2, "THE ART OF COMMAND  ·  terminal-native shell", Color::Rgb { r: 185, g: 145, b: 255 })?;
+        write_at(&mut out, 2, 4, "← → category    ↑ ↓ select    Enter details    Q return", Color::Rgb { r: 145, g: 160, b: 185 })?;
+
+        let category_name = categories[category];
+        let visible: Vec<_> = COMMANDS.iter().filter(|item| category_name == "All" || item.1 == category_name).collect();
+        if selected >= visible.len() { selected = visible.len().saturating_sub(1); }
+        let mut x = 2u16;
+        for (index, name) in categories.iter().enumerate() {
+            let color = if index == category { Color::Rgb { r: 255, g: 115, b: 195 } } else { Color::Rgb { r: 135, g: 150, b: 175 } };
+            write_at(&mut out, x, 6, &format!("[ {name} ]"), color)?;
+            x = x.saturating_add(name.len() as u16 + 5);
+        }
+
+        let list_height = height.saturating_sub(11) as usize;
+        let start = selected.saturating_sub(list_height.saturating_sub(1));
+        for (row, item) in visible.iter().enumerate().skip(start).take(list_height) {
+            let y = 8 + (row - start) as u16;
+            let active = row == selected;
+            let marker = if active { "▶" } else { "│" };
+            let color = if active { Color::Rgb { r: 255, g: 115, b: 195 } } else { Color::Rgb { r: 115, g: 205, b: 245 } };
+            write_at(&mut out, 4, y, &format!("{marker}  {:<18} {}", item.0, item.1), color)?;
+        }
+
+        let selected_item = visible.get(selected).copied();
+        if let Some(item) = selected_item {
+            let panel_y = height.saturating_sub(4);
+            write_at(&mut out, 2, panel_y, "╭─ COMMAND", Color::Rgb { r: 170, g: 130, b: 255 })?;
+            write_at(&mut out, 4, panel_y.saturating_add(1), &format!("{}  ·  {}", item.0, item.2), Color::Rgb { r: 210, g: 220, b: 235 })?;
+        }
+        write_at(&mut out, 2, height.saturating_sub(1), &format!("{width}x{height}  ·  VYSH COMMAND ATLAS"), Color::Rgb { r: 90, g: 110, b: 135 })?;
+        out.flush()?;
+
+        if event::poll(Duration::from_millis(200))? {
+            if let Event::Key(key) = event::read()? {
+                match key.code {
+                    KeyCode::Char('q') | KeyCode::Esc => break,
+                    KeyCode::Up => selected = selected.saturating_sub(1),
+                    KeyCode::Down => selected = (selected + 1).min(visible.len().saturating_sub(1)),
+                    KeyCode::Left => { category = category.saturating_sub(1); selected = 0; }
+                    KeyCode::Right => { category = (category + 1).min(categories.len() - 1); selected = 0; }
+                    KeyCode::Enter => {
+                        if let Some(item) = visible.get(selected) {
+                            queue!(out, Clear(ClearType::All))?;
+                            write_at(&mut out, 2, 2, &format!("VYSH  /  {}", item.0), Color::Rgb { r: 100, g: 210, b: 255 })?;
+                            write_at(&mut out, 2, 4, item.2, Color::Rgb { r: 210, g: 220, b: 235 })?;
+                            write_at(&mut out, 2, 7, "Type this command at the shell prompt to execute it.", Color::Rgb { r: 145, g: 160, b: 185 })?;
+                            write_at(&mut out, 2, 9, "Press any key to return to the command atlas.", Color::Rgb { r: 145, g: 160, b: 185 })?;
+                            out.flush()?;
+                            let _ = event::read()?;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn write_at(out: &mut impl Write, x: u16, y: u16, text: &str, color: Color) -> io::Result<()> {
+    queue!(out, cursor::MoveTo(x, y), SetForegroundColor(color), Print(text), ResetColor)
+}
