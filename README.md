@@ -36,21 +36,27 @@ Quick install:
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
 
-The installer downloads prebuilt binaries for x86_64 and aarch64 glibc-based Linux distributions when a matching GitHub Release asset is available. It automatically switches to a source build on Alpine/musl, NixOS, Guix, Termux, and other CPU architectures. Those source-build environments need Rust/Cargo and a native compiler.
+The installer downloads prebuilt binaries for x86_64 and aarch64 glibc-based Linux distributions when a matching GitHub Release asset is available. It automatically switches to a source build on Alpine/musl, NixOS, Guix, Termux, and other CPU architectures.
 
-For Alpine, Termux, or an intentional source build, install Rust/Cargo and a native compiler first, then run:
+When a source build is needed and Cargo is missing, the installer can prepare Rust automatically:
+
+- On regular Linux distributions, it bootstraps the official stable Rust toolchain with rustup in the user's home directory. It does not require sudo.
+- On Termux, it uses `pkg install -y rust clang`.
+- If Rust is already installed, it reuses the existing toolchain.
+
+The installer still needs a working network connection and the platform's required native build tools. Rust bootstrap is not attempted when installing a compatible prebuilt binary.
+
+Quick source-build install (Rust installation is automatic if needed):
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --source
-
-Examples of prerequisites:
-
-- Alpine: `apk add build-base rust cargo curl tar`
-- Termux: `pkg install rust clang curl tar`
 
 Options:
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --prefix "$HOME/.local"
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --source
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh -s -- --source --no-rust
+
+Use `--no-rust` to prevent automatic Rust installation. In that mode, the source build stops with instructions if Cargo is unavailable.
 
 The installer does not invoke `sudo`, does not change the login shell, and verifies downloaded release archives before installing them. If the repository has not published a matching release asset yet, the prebuilt installation cannot complete until the first binary release is published.
 
