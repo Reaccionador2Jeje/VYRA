@@ -1,0 +1,28 @@
+pkgname=vysh
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="VYSH - an independent, artistic command shell"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Reaccionador2Jeje/VYRA"
+license=('MIT')
+depends=('gcc-libs')
+makedepends=('rust')
+source=("git+https://github.com/Reaccionador2Jeje/VYRA.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+build() {
+  cd "${srcdir}/VYRA"
+  cargo build --release
+}
+
+check() {
+  cd "${srcdir}/VYRA"
+  cargo test --all-targets
+}
+
+package() {
+  cd "${srcdir}/VYRA"
+  install -Dm755 target/release/vysh "${pkgdir}/usr/bin/vysh"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/vysh/LICENSE"
+  install -Dm644 README.md "${pkgdir}/usr/share/doc/vysh/README.md"
+}
