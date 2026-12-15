@@ -284,8 +284,8 @@ mod control_tests {
 
     #[test]
     fn keeps_escaped_semicolon_inside_argument() {
-        let parts = split_control(r"echo first\\;second; echo done").unwrap();
+        let parts = split_control(r"echo first\;second; echo done").unwrap();
         assert_eq!(parts.len(), 2);
-        assert_eq!(parts[0].source, r"echo first\\;second");
+        assert_eq!(parts[0].source, r"echo first\;second");
     }
 }
