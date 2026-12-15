@@ -1,223 +1,129 @@
 #!/usr/bin/env sh
-# VYSH Alpha installer — downloads source from GitHub and builds locally.
+# VYSH universal installer: prebuilt Linux binaries, with source-build fallback.
 set -eu
 
+REPO="Reaccionador2Jeje/VYRA"
 BRANCH="main"
-if [ -n "${PREFIX:-}" ]; then
-  DEFAULT_PREFIX=$PREFIX
-elif [ -n "${TERMUX_VERSION:-}" ]; then
-  DEFAULT_PREFIX="${PREFIX:-$HOME/.local}"
-else
-  DEFAULT_PREFIX="$HOME/.local"
-fi
-PREFIX=$DEFAULT_PREFIX
+PREFIX="${PREFIX:-$HOME/.local}"
+SOURCE_MODE=0
 TMP_DIR=""
 
 usage() {
   cat <<'EOF'
-VYSH Alpha installer
+VYSH installer
 
 Usage:
-  install.sh [--prefix PATH] [--branch BRANCH] [--help]
+  curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
+  install.sh [--prefix PATH] [--source] [--branch BRANCH] [--help]
 
-Environment:
-  PREFIX   Installation prefix (default: $PREFIX on Termux, ~/.local on Linux)
+Options:
+  --prefix PATH   Install into PATH (default: ~/.local; Termux: $PREFIX)
+  --source        Build from source instead of downloading a prebuilt binary
+  --branch NAME   Source branch to build (default: main)
+  --help          Show this help
 
-Examples:
-  sh install.sh
-  sh install.sh --prefix "$HOME/.local"
-  PREFIX="$HOME/.local" sh install.sh
+The prebuilt binary path requires no Rust or Cargo.
 EOF
 }
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --prefix)
-      [ "$#" -ge 2 ] || { echo "Missing value for --prefix" >&2; exit 2; }
-      PREFIX=$2; shift 2 ;;
-    --branch)
-      [ "$#" -ge 2 ] || { echo "Missing value for --branch" >&2; exit 2; }
-      BRANCH=$2; shift 2 ;;
+    --prefix) [ "$#" -ge 2 ] || { echo "Missing --prefix value" >&2; exit 2; }; PREFIX=$2; shift 2 ;;
+    --branch) [ "$#" -ge 2 ] || { echo "Missing --branch value" >&2; exit 2; }; BRANCH=$2; shift 2 ;;
+    --source) SOURCE_MODE=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
-case "$(uname -s 2>/dev/null || echo unknown)" in
-  Linux) ;;
-  *)
-    echo "VYSH Alpha currently supports Linux and Termux (Android)." >&2
-    exit 1 ;;
-esac
+case "$PREFIX" in /*) ;; *) echo "Prefix must be an absolute path: $PREFIX" >&2; exit 2 ;; esac
 
-if [ -n "${TERMUX_VERSION:-}" ]; then
-  PLATFORM="Termux"
-else
-  PLATFORM="Linux"
-fi
-ARCH=$(uname -m 2>/dev/null || echo unknown)
-DISTRO="Linux"
-if [ -r /etc/os-release ]; then
-  . /etc/os-release
-  DISTRO="${PRETTY_NAME:-${NAME:-Linux}}"
-fi
-
-case "$PREFIX" in
-  /*) ;;
-  *)
-    echo "Installation prefix must be an absolute path: $PREFIX" >&2
-    echo "Example: --prefix \"$HOME/.local\"" >&2
-    exit 2 ;;
-esac
-
-echo "Platform: $PLATFORM"
-[ "$PLATFORM" = "Termux" ] || echo "Distribution: $DISTRO"
-echo "Architecture: $ARCH"
-echo "Install prefix: $PREFIX"
-
-for tool in tar mktemp mkdir rm install uname; do
-  command -v "$tool" >/dev/null 2>&1 || {
-    echo "Missing required system tool: $tool" >&2
-    exit 1
-  }
+for tool in uname tar mktemp mkdir rm install; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "Missing required tool: $tool" >&2; exit 1; }
 done
+command -v curl >/dev/null 2>&1 || { echo "curl is required. Install curl and retry." >&2; exit 1; }
 
-if command -v curl >/dev/null 2>&1; then
-  DOWNLOAD="curl"
-elif command -v wget >/dev/null 2>&1; then
-  DOWNLOAD="wget"
-else
-  echo "Install curl or wget, then retry." >&2
-  exit 1
-fi
+OS=$(uname -s)
+[ "$OS" = "Linux" ] || { echo "VYSH prebuilt installer currently supports Linux. Termux/Android can use --source." >&2; exit 1; }
+ARCH=$(uname -m)
+case "$ARCH" in
+  x86_64|amd64) ASSET_ARCH=x86_64 ;;
+  aarch64|arm64) ASSET_ARCH=aarch64 ;;
+  *) echo "Unsupported CPU architecture: $ARCH (supported: x86_64, aarch64)." >&2; exit 1 ;;
+esac
 
-show_toolchain_help() {
-  echo "Rust/Cargo is required to build VYSH. Install Rust and a C toolchain using your distribution's package manager:" >&2
-  if [ -n "${TERMUX_VERSION:-}" ]; then
-    echo "  pkg install rust clang curl tar" >&2
-    echo "  (Termux package repositories provide the build tools.)" >&2
-    return
-  fi
-  case "$ID" in
-    zorin|ubuntu|debian|linuxmint|pop|elementary)
-      echo "  sudo apt update && sudo apt install build-essential curl ca-certificates tar rustc cargo" >&2 ;;
-    fedora)
-      echo "  sudo dnf install gcc gcc-c++ make curl ca-certificates tar rust cargo" >&2 ;;
-    rhel|centos|rocky|almalinux|ol)
-      echo "  sudo dnf groupinstall \"Development Tools\" && sudo dnf install curl ca-certificates tar rust cargo" >&2 ;;
-    arch|manjaro|endeavouros|garuda)
-      echo "  sudo pacman -S --needed base-devel curl ca-certificates tar rust" >&2 ;;
-    opensuse*|sles)
-      echo "  sudo zypper install -t pattern devel_basis && sudo zypper install curl ca-certificates tar rust cargo" >&2 ;;
-    alpine)
-      echo "  sudo apk add build-base curl ca-certificates tar rust cargo" >&2 ;;
-    void)
-      echo "  sudo xbps-install -S base-devel curl ca-certificates tar rust cargo" >&2 ;;
-    gentoo)
-      echo "  sudo emerge --ask sys-devel/gcc net-misc/curl app-arch/tar dev-lang/rust" >&2 ;;
-    mageia)
-      echo "  sudo urpmi gcc make curl ca-certificates tar rust cargo" >&2 ;;
-    *)
-      if command -v nix-shell >/dev/null 2>&1; then
-        echo "  nix-shell -p rustc cargo gcc curl gnutar" >&2
-      elif command -v guix >/dev/null 2>&1; then
-        echo "  guix shell rust cargo gcc-toolchain curl tar" >&2
-      elif command -v zypper >/dev/null 2>&1; then
-        echo "  sudo zypper install gcc make curl ca-certificates tar rust cargo" >&2
-      elif command -v dnf >/dev/null 2>&1; then
-        echo "  sudo dnf install gcc make curl ca-certificates tar rust cargo" >&2
-      elif command -v pacman >/dev/null 2>&1; then
-        echo "  sudo pacman -S --needed base-devel curl ca-certificates tar rust" >&2
-      elif command -v apk >/dev/null 2>&1; then
-        echo "  sudo apk add build-base curl ca-certificates tar rust cargo" >&2
-      elif command -v xbps-install >/dev/null 2>&1; then
-        echo "  sudo xbps-install -S base-devel curl ca-certificates tar rust cargo" >&2
-      else
-        echo "  Install a C compiler/linker, curl or wget, tar, rustc and cargo." >&2
-      fi ;;
-  esac
-  echo "If your distro's Rust package is outdated, use the official rustup toolchain: https://rustup.rs" >&2
-}
-
-ID=""
-ID_LIKE=""
+DISTRO_ID=""
 if [ -r /etc/os-release ]; then
-  ID=""
-  ID_LIKE=""
   . /etc/os-release
+  DISTRO_ID=${ID:-}
 fi
 
-if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
-  show_toolchain_help
-  exit 1
-fi
-RUST_VERSION=$(rustc --version 2>/dev/null || true)
-CARGO_VERSION=$(cargo --version 2>/dev/null || true)
-[ -n "$RUST_VERSION" ] || { echo "rustc is not working correctly." >&2; exit 1; }
-[ -n "$CARGO_VERSION" ] || { echo "cargo is not working correctly." >&2; exit 1; }
-echo "Toolchain: $RUST_VERSION / $CARGO_VERSION"
-
-mkdir -p "$PREFIX/bin"
-if [ ! -w "$PREFIX/bin" ]; then
-  echo "Installation directory is not writable: $PREFIX/bin" >&2
-  echo "Choose a user-owned prefix; VYSH does not need sudo to install." >&2
-  exit 1
-fi
+# GNU-linked release binaries are not compatible with Alpine's musl libc.
+case "$DISTRO_ID" in
+  alpine) SOURCE_MODE=1 ;;
+esac
 
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vysh-install.XXXXXX")
-cleanup() {
-  if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
-    rm -rf "$TMP_DIR"
-  fi
-}
+cleanup() { [ -z "$TMP_DIR" ] || [ ! -d "$TMP_DIR" ] || rm -rf "$TMP_DIR"; }
 trap cleanup EXIT HUP INT TERM
 
-ARCHIVE_URL="https://codeload.github.com/Reaccionador2Jeje/VYRA/tar.gz/refs/heads/$BRANCH"
-ARCHIVE="$TMP_DIR/vyra.tar.gz"
+mkdir -p "$PREFIX/bin"
+[ -w "$PREFIX/bin" ] || { echo "Install directory is not writable: $PREFIX/bin" >&2; exit 1; }
 
-echo "Downloading VYSH source ($BRANCH)..."
-if [ "$DOWNLOAD" = "curl" ]; then
-  curl -fL --retry 2 --connect-timeout 15 "$ARCHIVE_URL" -o "$ARCHIVE"
+if [ "$SOURCE_MODE" -eq 1 ]; then
+  echo "Installing VYSH from source (Rust/Cargo required)..."
+  command -v cargo >/dev/null 2>&1 || {
+    echo "This platform needs a source build, but Cargo is missing." >&2
+    if [ -n "${TERMUX_VERSION:-}" ]; then
+      echo "Termux: pkg install rust clang" >&2
+    elif [ "$DISTRO_ID" = "alpine" ]; then
+      echo "Alpine: apk add build-base rust cargo" >&2
+    else
+      echo "Install Rust and Cargo from your distribution or https://rustup.rs" >&2
+    fi
+    exit 1
+  }
+  ARCHIVE="$TMP_DIR/source.tar.gz"
+  curl -fL --retry 2 --connect-timeout 15 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" -o "$ARCHIVE"
+  mkdir "$TMP_DIR/source"
+  tar -xzf "$ARCHIVE" -C "$TMP_DIR/source" --strip-components=1
+  (cd "$TMP_DIR/source" && cargo build --release)
+  BINARY="$TMP_DIR/source/target/release/vysh"
 else
-  wget -O "$ARCHIVE" "$ARCHIVE_URL"
+  ASSET="vysh-linux-$ASSET_ARCH.tar.gz"
+  BASE_URL="https://github.com/$REPO/releases/latest/download"
+  echo "Downloading prebuilt VYSH for Linux/$ASSET_ARCH..."
+  curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET" -o "$TMP_DIR/$ASSET"
+  curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET.sha256" -o "$TMP_DIR/$ASSET.sha256"
+
+  if command -v sha256sum >/dev/null 2>&1; then
+    (cd "$TMP_DIR" && sha256sum -c "$ASSET.sha256")
+  elif command -v shasum >/dev/null 2>&1; then
+    (cd "$TMP_DIR" && shasum -a 256 -c "$ASSET.sha256")
+  else
+    echo "A SHA-256 checker (sha256sum or shasum) is required to verify the download." >&2
+    exit 1
+  fi
+
+  mkdir "$TMP_DIR/unpacked"
+  tar -xzf "$TMP_DIR/$ASSET" -C "$TMP_DIR/unpacked"
+  BINARY=$(find "$TMP_DIR/unpacked" -type f -path '*/bin/vysh' -print 2>/dev/null | head -n 1)
 fi
 
-mkdir "$TMP_DIR/source"
-tar -xzf "$ARCHIVE" -C "$TMP_DIR/source" --strip-components=1
-
-[ -f "$TMP_DIR/source/Cargo.toml" ] || {
-  echo "Downloaded archive does not contain Cargo.toml." >&2
-  exit 1
-}
-
-echo "Building VYSH in release mode..."
-(
-  cd "$TMP_DIR/source"
-  cargo build --release
-)
-
-BINARY="$TMP_DIR/source/target/release/vysh"
-[ -x "$BINARY" ] || {
-  echo "Build finished but the vysh executable was not found." >&2
-  exit 1
-}
-
+[ -n "${BINARY:-}" ] && [ -x "$BINARY" ] || { echo "VYSH executable was not found after installation preparation." >&2; exit 1; }
 install -m 755 "$BINARY" "$PREFIX/bin/vysh"
 
 echo
-echo "VYSH Alpha installed at: $PREFIX/bin/vysh"
+echo "VYSH installed successfully: $PREFIX/bin/vysh"
 case ":$PATH:" in
   *":$PREFIX/bin:"*) ;;
   *)
-    echo "The install directory is not currently in PATH."
+    echo "$PREFIX/bin is not currently in PATH."
     case "${SHELL##*/}" in
-      zsh) echo "Add to ~/.zshrc:  export PATH=\"$PREFIX/bin:\$PATH\"" ;;
-      fish) echo "Add to ~/.config/fish/config.fish:  fish_add_path $PREFIX/bin" ;;
-      *) echo "Add to ~/.profile:  export PATH=\"$PREFIX/bin:\$PATH\"" ;;
-    esac
-    ;;
+      zsh) echo "Add to ~/.zshrc: export PATH=\"$PREFIX/bin:\$PATH\"" ;;
+      fish) echo "Add to ~/.config/fish/config.fish: fish_add_path $PREFIX/bin" ;;
+      *) echo "Add to ~/.profile: export PATH=\"$PREFIX/bin:\$PATH\"" ;;
+    esac ;;
 esac
 echo "Run: vysh"
-echo "Optional login-shell registration (Linux only):"
-echo "  sudo sh register-shell.sh \"$PREFIX/bin/vysh\""
-echo "Uninstall: sh uninstall.sh --prefix \"$PREFIX\""
+echo "Uninstall: curl -fsSL https://raw.githubusercontent.com/$REPO/main/uninstall.sh | sh"
