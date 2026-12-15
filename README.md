@@ -36,7 +36,7 @@ Quick install:
 
     curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
 
-The installer supports x86_64 and aarch64 Linux systems when a matching release asset is available. It detects Alpine Linux and uses the source-build path because Alpine uses musl rather than the glibc runtime used by the current release binaries. Termux also uses the source-build path.
+The installer downloads prebuilt binaries for x86_64 and aarch64 glibc-based Linux distributions when a matching GitHub Release asset is available. It automatically switches to a source build on Alpine/musl, NixOS, Guix, Termux, and other CPU architectures. Those source-build environments need Rust/Cargo and a native compiler.
 
 For Alpine, Termux, or an intentional source build, install Rust/Cargo and a native compiler first, then run:
 
