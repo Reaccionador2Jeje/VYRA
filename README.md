@@ -2,16 +2,16 @@
 
 **VYSH — The Art of Command.**
 
-VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and a keyboard-driven command atlas. VYSH is a shell, not a desktop environment or a painting application.
+VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and a keyboard-driven command atlas for browsing and launching commands. VYSH is a shell, not a desktop environment or a painting application.
 
 ## Terminal visual language
 
-VYSH is a command shell first. Built-in informational output is rendered with a consistent ASCII/Unicode glyph vocabulary and TrueColor accents. Commands that intentionally emit file contents or transformed text (`cat`, `head`, `tail`, `grep`, `sort`, `uniq`, `cut`, `printf`, and `seq`) keep their data output intact for scripts and future pipelines. The optional `tui` command opens the keyboard-driven Command Atlas; there is no painting workspace or desktop UI.
+VYSH is a command shell first. Built-in informational output is rendered with a consistent ASCII/Unicode glyph vocabulary and TrueColor accents. Commands that intentionally emit file contents or transformed text (`cat`, `head`, `tail`, `grep`, `sort`, `uniq`, `cut`, `printf`, and `seq`) keep their data output intact for scripts and future pipelines. The `atlas` command (also available as `tui`) opens a full-screen keyboard-driven Command Atlas. Select a command and press Enter to execute it directly; there is no painting workspace or desktop UI.
 
 ## Implemented
 
 - Rust interactive read/evaluate loop.
-- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `tui`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, `read`, `source`, `.`, `logout`, and `update`.
+- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `atlas` / `tui`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, `read`, `source`, `.`, `logout`, and `update`.
 - File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `find`, `ln`, `du`, `file`, `ps`, `free`, `uptime`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.
 - Text tools: `grep`, `sort`, `uniq`, `cut`, and `printf`.
 - Environment and session tools: `which`, `whereis`, `printenv`, `history`, `alias`, `unalias`, `pushd`, `popd`, and `dirs`.
@@ -25,7 +25,7 @@ VYSH is a command shell first. Built-in informational output is rendered with a 
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
-- **Full-screen TUI:** keyboard-driven Command Atlas for browsing commands and their descriptions; it remains a shell utility, not a graphical editor.
+- **Command Atlas:** full-screen TUI for browsing and executing curated shell commands without typing them manually. Use arrow keys to navigate categories and commands, Enter to execute, and Q/Esc to return.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
 ## Install VYSH Alpha
@@ -131,6 +131,7 @@ Inside VYSH:
     art
     vaf examples/welcome.vaf
     help
+    atlas
 
 ## VAF 0.1 format
 
@@ -173,7 +174,7 @@ The package artifacts are not yet hosted in signed official APT, RPM, Alpine, Vo
 ## Roadmap
 
 - VAF: backgrounds, alignment, layers, reusable components, and validation.
-- TUI: resize-aware layouts, richer widgets, text input and mouse support.
+- TUI: richer widgets, text input, search, and mouse support.
 - Drawing: rectangle, ellipse, fill, layers, undo/redo, and multiple export targets.
 - Canvas: Unicode width handling, fills, lines, and layout helpers.
 - Renderer: terminal capability detection and graceful resize handling.
