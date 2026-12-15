@@ -52,6 +52,8 @@ pub fn help() {
     println!("  {}  print text", ansi::rgb("echo [text...]", 120, 210, 255));
     println!("  {}  clear the terminal", ansi::rgb("clear", 120, 210, 255));
     println!("  {}  show version", ansi::rgb("version", 120, 210, 255));
+    println!("  {}  render the built-in VAF artwork", ansi::rgb("art", 120, 210, 255));
+    println!("  {}  render a VAF document", ansi::rgb("vaf FILE", 120, 210, 255));
     println!("  {}  leave VYSH", ansi::rgb("exit", 120, 210, 255));
     println!();
     println!("{}", ansi::dim("Other commands are searched through the system PATH and executed as external programs."));
