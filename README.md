@@ -2,12 +2,12 @@
 
 **VYSH — The Art of Command.**
 
-VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, panels, and interactive terminal experiences.
+VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and a keyboard-driven command atlas. VYSH is a shell, not a desktop environment or a painting application.
 
 ## Implemented
 
 - Rust interactive read/evaluate loop.
-- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, `read`, `source`, `.`, `logout`, and `update`.
+- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `tui`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, `read`, `source`, `.`, `logout`, and `update`.
 - File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `find`, `ln`, `du`, `file`, `ps`, `free`, `uptime`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.
 - Text tools: `grep`, `sort`, `uniq`, `cut`, and `printf`.
 - Environment and session tools: `which`, `whereis`, `printenv`, `history`, `alias`, `unalias`, `pushd`, `popd`, and `dirs`.
@@ -21,7 +21,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
-- **Full-screen TUI:** alternate-screen workspace with keyboard navigation and a drawing studio.
+- **Full-screen TUI:** keyboard-driven Command Atlas for browsing commands and their descriptions; it remains a shell utility, not a graphical editor.
 - **Drawing Studio:** movable cursor, six TrueColor palette entries, brush and line tools, erase/clear, and VAF export to `vysh-drawing.vaf`.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
