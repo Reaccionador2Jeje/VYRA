@@ -129,4 +129,8 @@ case ":$PATH:" in
     ;;
 esac
 echo "Run: vysh"
+echo "To register as a Linux login shell (optional):"
+echo "  curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/register-shell.sh -o register-vysh.sh"
+echo "  sudo sh register-vysh.sh \"$BIN_DIR/vysh\""
+echo "  chsh -s \"$BIN_DIR/vysh\""
 echo "Uninstall: curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh | sh"
