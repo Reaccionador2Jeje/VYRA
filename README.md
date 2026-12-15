@@ -9,6 +9,8 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - Rust interactive read/evaluate loop.
 - Built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, and `exit`.
 - External program execution through the operating system.
+- Shell startup flags: `-i`, `-l` / `--login`, `-c`, `--help`, and `--version`.
+- `type COMMAND...` to identify VYSH built-ins and executables found through `PATH`.
 - Quoted arguments and escaped characters.
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
@@ -81,7 +83,7 @@ Type `exit` in the temporary shell to return to VYSH. From a desktop or recovery
 
 **Termux note:** Android/Termux does not provide the standard Linux login-shell and `chsh` workflow, so VYSH can be launched from Termux but cannot be registered as the Android account's system login shell.
 
-VYSH also supports `vysh -c "COMMAND"` for programs that invoke a shell to run a single command. Full POSIX shell compatibility is not implemented yet.
+VYSH supports `vysh -c "COMMAND"` for programs that invoke a shell to run a single command. It recognizes `-i` / `--interactive` and `-l` / `--login`; login-style invocation with an executable name beginning in `-` is also detected. The login flag currently marks the session with `VYSH_LOGIN=1`; profile loading is not implemented yet. Full POSIX shell compatibility is not implemented yet.
 
 ## Build and run
 
