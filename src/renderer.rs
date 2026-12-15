@@ -61,6 +61,17 @@ pub fn help() {
     println!("  {}  set a persistent environment variable", ansi::rgb("set NAME VALUE", 120, 210, 255));
     println!("  {}  remove environment variables", ansi::rgb("unset NAME...", 120, 210, 255));
     println!("  {}  list environment variables", ansi::rgb("env", 120, 210, 255));
+    println!("  {}  list files (-a, -l)", ansi::rgb("ls [-al] [PATH]", 120, 210, 255));
+    println!("  {}  read files / reverse lines", ansi::rgb("cat|tac FILE...", 120, 210, 255));
+    println!("  {}  show first/last lines", ansi::rgb("head|tail [-n N] [FILE]", 120, 210, 255));
+    println!("  {}  count lines, words and bytes", ansi::rgb("wc [FILE]", 120, 210, 255));
+    println!("  {}  create, copy, move and remove files", ansi::rgb("mkdir touch cp mv rm rmdir", 120, 210, 255));
+    println!("  {}  inspect paths and directories", ansi::rgb("tree stat realpath basename dirname", 120, 210, 255));
+    println!("  {}  search and transform text", ansi::rgb("grep sort uniq cut", 120, 210, 255));
+    println!("  {}  system and identity information", ansi::rgb("whoami hostname uname id", 120, 210, 255));
+    println!("  {}  command lookup and environment", ansi::rgb("which printenv export", 120, 210, 255));
+    println!("  {}  history, aliases and directory stack", ansi::rgb("history alias unalias pushd popd dirs", 120, 210, 255));
+    println!("  {}  small utilities", ansi::rgb("printf seq sleep test mktemp", 120, 210, 255));
     println!("  {}  leave VYSH", ansi::rgb("exit", 120, 210, 255));
     println!("  {}  list registered login shells", ansi::rgb("shells", 120, 210, 255));
     println!("  {}  change the default login shell", ansi::rgb("default-shell SHELL", 120, 210, 255));
