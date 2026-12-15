@@ -38,7 +38,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 case "$(uname -s 2>/dev/null || echo unknown)" in
-  Linux|Darwin) ;;
+  Linux) ;;
   *)
     echo "VYSH Alpha currently supports Linux and Termux (Android)." >&2
     exit 1 ;;
@@ -109,7 +109,7 @@ tar -xzf "$ARCHIVE" -C "$TMP_DIR/source" --strip-components=1
 echo "Building VYSH in release mode..."
 (
   cd "$TMP_DIR/source"
-  cargo build --release --locked
+  cargo build --release
 )
 
 BINARY="$TMP_DIR/source/target/release/vysh"
