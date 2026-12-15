@@ -151,21 +151,6 @@ if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; the
   show_toolchain_help
   exit 1
 fi
-  cat >&2 <<'EOF'
-Rust/Cargo was not found.
-Install a Rust toolchain, then rerun this installer.
-
-Zorin OS / Ubuntu / Debian:
-  sudo apt update
-  sudo apt install build-essential curl ca-certificates rustc cargo
-
-For a newer Rust toolchain, install rustup from https://rustup.rs.
-Termux:
-  pkg install rust git clang
-EOF
-  exit 1
-fi
-
 RUST_VERSION=$(rustc --version 2>/dev/null || true)
 CARGO_VERSION=$(cargo --version 2>/dev/null || true)
 [ -n "$RUST_VERSION" ] || { echo "rustc is not working correctly." >&2; exit 1; }
