@@ -72,7 +72,7 @@ Inside VYSH, update the installed Alpha build directly:
     update --check
     update --channel alpha
 
-`update` downloads the current installer from the official VYRA repository and rebuilds VYSH with Cargo, preserving the directory in which the current executable is installed. On Linux this normally means `~/.local/bin`; on Termux it uses `$PREFIX/bin`. Install Rust/Cargo and `curl` or `wget` beforehand. Start a new VYSH session after updating. The `--check` option reports the installed version and tracking channel; because development commits can share the same Cargo version, it does not claim to detect every source-code commit. The Stable channel is not available yet.
+`update` downloads the current installer from the official VYRA repository and rebuilds VYSH with Cargo, preserving the directory in which the current executable is installed. On Linux this normally means `~/.local/bin`; on Termux it uses `$PREFIX/bin`. If VYSH is also your configured login shell, the updater replaces that same executable path and verifies that the login-shell registration remains intact; it does not reset your shell to Bash or require running `chsh` again. Install Rust/Cargo and `curl` or `wget` beforehand. Start a new VYSH session after updating. The `--check` option reports the installed version and tracking channel; because development commits can share the same Cargo version, it does not claim to detect every source-code commit. The Stable channel is not available yet.
 
 You can also run the installer manually from either Linux or Termux:
 
