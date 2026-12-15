@@ -2,46 +2,61 @@
 
 **VYSH — The Art of Command.**
 
-VYSH (vysh) is an independent command shell project. It is not a theme or wrapper for Bash, Zsh, or Fish. Its goal is to combine a standalone command interpreter with a first-class terminal rendering system: colorful ASCII art, expressive prompts, panels, and eventually interactive terminal experiences.
+VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, panels, and interactive terminal experiences.
 
-## Current implementation
+## Implemented
 
-The first development milestone is a small, dependency-free Rust shell:
-
-- Interactive read/evaluate loop.
-- Built-in commands: help, pwd, cd, echo, clear, version, and exit.
-- Execution of external programs through the operating system, with inherited standard input/output/error.
+- Rust interactive read/evaluate loop.
+- Built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, and `exit`.
+- External program execution through the operating system.
 - Quoted arguments and escaped characters.
-- Colorful ASCII welcome screen and a path-aware prompt.
-- TrueColor ANSI styling, automatically disabled when NO_COLOR is set or TERM=dumb.
-- Unit tests for the initial command tokenizer.
+- TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
+- **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
+- **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
+- Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
-## Build
+## Build and run
 
-Requires a stable Rust toolchain.
+Requires stable Rust.
 
-    cargo fmt --all -- --check
+    cargo fmt --all
     cargo test --all-targets
     cargo run
 
-To create an optimized executable:
+Optimized build:
 
     cargo build --release
     ./target/release/vysh
 
-## Current parser limitations
+Inside VYSH:
 
-This is an early foundation, not a Bash-compatible shell yet. Variable expansion, pipes, redirections, globbing, command substitution, scripting, job control, completion, and plugins are not implemented in this milestone. The help output and roadmap should remain honest about these limitations.
+    art
+    vaf examples/welcome.vaf
+    help
 
-## Architecture direction
+## VAF 0.1 format
 
-- **VYSH Core:** shell lifecycle and command execution.
-- **VYSH Parser:** command-line syntax and, later, a full syntax tree.
-- **VYSH Renderer:** terminal output composition.
-- **VYSH Colors:** ANSI and TrueColor support.
-- **VYSH Canvas:** ASCII/Unicode layout and panels.
-- **VYSH TUI:** full-screen interactive terminal interfaces.
-- **VYSH Themes:** visual themes and prompt customization.
-- **VYSH Compatibility:** external program execution and, later, carefully scoped compatibility features.
+VAF files describe terminal compositions. Coordinates start at zero. RGB channels range from 0 to 255. Canvas dimensions are limited to 240 columns by 100 rows to keep rendering bounded.
 
-VYSH is terminal-first. A desktop environment is not part of the project scope.
+    # A comment
+    canvas 56 14
+    box 0 0 56 14 150 120 255
+    text 3 2 80 210 255 "VYSH / THE ART OF COMMAND"
+
+Supported elements:
+
+- `canvas WIDTH HEIGHT` — required, one per document.
+- `text X Y R G B TEXT` — draw a line of text.
+- `box X Y WIDTH HEIGHT R G B` — draw an ASCII outline.
+
+Run a VAF file with `vaf path/to/file.vaf`; run the built-in showcase with `art`.
+
+## Roadmap
+
+- VAF: backgrounds, alignment, layers, reusable components, and validation.
+- Canvas: Unicode width handling, fills, lines, and layout helpers.
+- Renderer: terminal capability detection and graceful resize handling.
+- TUI: full-screen interactive terminal applications.
+- Shell language: variables, expressions, pipelines, redirects, scripting, job control, and completion.
+
+VYSH is terminal-first. A desktop environment is outside the project scope.
