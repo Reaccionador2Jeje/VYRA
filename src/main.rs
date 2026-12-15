@@ -267,7 +267,7 @@ fn read_variable(args: &[String]) {
     }
     let mut value = String::new();
     match io::stdin().read_line(&mut value) {
-        Ok(_) => env::set_var(&args[0], value.trim_end_matches(['\\r', '\\n'])),
+        Ok(_) => env::set_var(&args[0], value.trim_end_matches(['\r', '\n'])),
         Err(error) => renderer::error(&format!("read: {error}")),
     }
 }
