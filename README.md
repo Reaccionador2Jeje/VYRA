@@ -32,7 +32,59 @@ VYSH is a command shell first. Built-in informational output is rendered with a 
 
 VYSH can be installed from the GitHub source archive on Zorin OS 18 and other supported Linux distributions, as well as Termux. The installer detects the Linux distribution and CPU architecture, checks required tools and the writable install directory, builds locally with Cargo, and installs to `~/.local/bin` by default on Linux. It does not require root privileges.
 
-### Zorin OS 18 / Ubuntu / Debian\n\nInstall the build prerequisites first:\n\n    sudo apt update\n    sudo apt install build-essential curl ca-certificates rustc cargo\n\nIf the distribution's Rust package is too old for the current source, install the current stable toolchain with rustup. Then install VYSH:\n\n    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh\n    sh install-vysh.sh\n\nThe installer prints the detected distribution, CPU architecture, Rust/Cargo versions, and final install path. It never runs the build or installation with sudo.\n\nDownload first so you can inspect the script before running it:
+### Linux distributions
+
+The source installer targets Linux distributions broadly rather than a fixed distro list. It detects the distribution through `/etc/os-release` for prerequisite hints, detects the CPU architecture at runtime, and builds natively with the Rust toolchain already installed. It is intended to work on mainstream glibc and musl-based Linux distributions when their Rust toolchain and native build dependencies are available. It does not require root privileges to build or install VYSH.
+
+Install the build tools with your distribution's package manager. Examples:
+
+**Debian, Ubuntu, Zorin OS, Linux Mint, Pop!_OS, elementary OS**
+
+    sudo apt update
+    sudo apt install build-essential curl ca-certificates tar rustc cargo
+
+**Fedora**
+
+    sudo dnf install gcc gcc-c++ make curl ca-certificates tar rust cargo
+
+**RHEL, CentOS Stream, Rocky Linux, AlmaLinux**
+
+    sudo dnf groupinstall "Development Tools"
+    sudo dnf install curl ca-certificates tar rust cargo
+
+**Arch Linux, Manjaro, EndeavourOS**
+
+    sudo pacman -S --needed base-devel curl ca-certificates tar rust
+
+**openSUSE / SUSE**
+
+    sudo zypper install -t pattern devel_basis
+    sudo zypper install curl ca-certificates tar rust cargo
+
+**Alpine Linux**
+
+    sudo apk add build-base curl ca-certificates tar rust cargo
+
+**Void Linux**
+
+    sudo xbps-install -S base-devel curl ca-certificates tar rust cargo
+
+**Gentoo**
+
+    sudo emerge --ask sys-devel/gcc net-misc/curl app-arch/tar dev-lang/rust
+
+**Termux**
+
+    pkg install rust clang curl tar
+
+If your distribution does not package a recent enough Rust version, install the stable toolchain with [rustup](https://rustup.rs). On NixOS, use a development shell with `rustc`, `cargo`, a C compiler, `curl`, and `tar`; on Guix, use an equivalent `guix shell`.
+
+Then download and run the installer:
+
+    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
+    sh install-vysh.sh
+
+The installer reports the detected platform, distribution, architecture, toolchain versions, and missing prerequisites. It never installs packages automatically or invokes sudo. You can inspect the script before executing it.\n\nDownload first so you can inspect the script before running it:
 
     curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
     less install-vysh.sh
