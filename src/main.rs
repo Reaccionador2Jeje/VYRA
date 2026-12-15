@@ -233,10 +233,10 @@ fn run_builtin(words: &[String]) -> bool {
         "source" | "." => source_file(words.get(1).map(String::as_str)),
         "read" => read_variable(&words[1..]),
         "update" => update_vysh(&words[1..]),
-        "atlas" | "tui" => match tui::launch() {
-            Ok(Some(command)) => run_line(&command),
-            Ok(None) => {},
-            Err(error) => renderer::error(&format!("atlas: {error}")),
+        "atlas" | "tui" => {
+            if let Err(error) = tui::launch(run_line) {
+                renderer::error(&format!("atlas: {error}"));
+            }
         },
         _ => return false,
     }
