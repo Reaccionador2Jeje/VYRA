@@ -93,6 +93,11 @@ fi
 
 show_toolchain_help() {
   echo "Rust/Cargo is required to build VYSH. Install Rust and a C toolchain using your distribution's package manager:" >&2
+  if [ -n "${TERMUX_VERSION:-}" ]; then
+    echo "  pkg install rust clang curl tar" >&2
+    echo "  (Termux package repositories provide the build tools.)" >&2
+    return
+  fi
   case "$ID" in
     zorin|ubuntu|debian|linuxmint|pop|elementary)
       echo "  sudo apt update && sudo apt install build-essential curl ca-certificates tar rustc cargo" >&2 ;;
