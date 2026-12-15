@@ -107,7 +107,10 @@ else
 
   mkdir "$TMP_DIR/unpacked"
   tar -xzf "$TMP_DIR/$ASSET" -C "$TMP_DIR/unpacked"
-  BINARY=$(find "$TMP_DIR/unpacked" -type f -path '*/bin/vysh' -print 2>/dev/null | head -n 1)
+  BINARY=""
+  for candidate in "$TMP_DIR"/unpacked/*/bin/vysh; do
+    if [ -x "$candidate" ]; then BINARY=$candidate; break; fi
+  done
 fi
 
 [ -n "${BINARY:-}" ] && [ -x "$BINARY" ] || { echo "VYSH executable was not found after installation preparation." >&2; exit 1; }
