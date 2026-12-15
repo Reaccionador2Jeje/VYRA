@@ -187,7 +187,7 @@ pub fn split_control(input: &str) -> Result<Vec<CommandPart>, String> {
             escaped = false;
             continue;
         }
-        if ch == '\\\\' && quote != Some('\'') {
+        if ch == '\\' && quote != Some('\'') {
             current.push(ch);
             escaped = true;
             continue;
@@ -226,7 +226,7 @@ pub fn split_control(input: &str) -> Result<Vec<CommandPart>, String> {
         return Err("syntax error: unmatched quote".to_owned());
     }
     if escaped {
-        current.push('\\\\');
+        current.push('\\');
     }
     if !current.trim().is_empty() {
         parts.push(CommandPart { source: current.trim().to_owned(), gate: next_gate });
