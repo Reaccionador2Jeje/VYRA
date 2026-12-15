@@ -20,6 +20,14 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Validate installer scripts
         run: sh -n install.sh uninstall.sh register-shell.sh
+      - name: Test installer interfaces
+        run: |
+          sh install.sh --help
+          sh uninstall.sh --help
+          if sh install.sh --prefix relative >/dev/null 2>&1; then
+            echo "Installer accepted a relative prefix unexpectedly." >&2
+            exit 1
+          fi
       - name: Format sources
         run: cargo fmt --all
       - name: Run tests
