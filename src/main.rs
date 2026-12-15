@@ -199,7 +199,7 @@ fn run_builtin(words: &[String]) -> bool {
         "type" => describe_commands(&words[1..]),
         "set" => set_variable(&words[1..]),
         "unset" => unset_variable(&words[1..]),
-        "env" => print_environment(),
+        "env" => print_environment(),\n        "source" | "." => source_file(words.get(1).map(String::as_str)),\n        "read" => read_variable(&words[1..]),
         "update" => update_vysh(&words[1..]),
         "tui" => match tui::launch() { Ok(()) => {}, Err(error) => renderer::error(&format!("tui: {error}")) },
         "draw" => match tui::drawing() { Ok(()) => {}, Err(error) => renderer::error(&format!("draw: {error}")) },
@@ -235,6 +235,36 @@ fn is_builtin(name: &str) -> bool {
     )
 }
 
+
+fn source_file(path: Option<&str>) {
+    let Some(path) = path else { renderer::error("usage: source FILE"); return; };
+    match fs::read_to_string(path) {
+        Ok(source) => {
+            for (index, line) in source.lines().enumerate() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') { continue; }
+                run_line(line);
+                if env::var("VYSH_STATUS").ok().as_deref() == Some("130") {
+                    renderer::error(&format!("source: interrupted at line {}", index + 1));
+                    break;
+                }
+            }
+        }
+        Err(error) => renderer::error(&format!("source: {path}: {error}")),
+    }
+}
+
+fn read_variable(args: &[String]) {
+    if args.len() != 1 || !valid_variable_name(&args[0]) {
+        renderer::error("usage: read NAME");
+        return;
+    }
+    let mut value = String::new();
+    match io::stdin().read_line(&mut value) {
+        Ok(_) => env::set_var(&args[0], value.trim_end_matches(['\\r', '\\n'])),
+        Err(error) => renderer::error(&format!("read: {error}")),
+    }
+}
 
 fn set_variable(args: &[String]) {
     if args.len() < 2 {
