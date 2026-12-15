@@ -6,11 +6,11 @@ BRANCH="main"
 if [ -n "${PREFIX:-}" ]; then
   DEFAULT_PREFIX=$PREFIX
 elif [ -n "${TERMUX_VERSION:-}" ]; then
-  DEFAULT_PREFIX=$PREFIX
+  DEFAULT_PREFIX="${PREFIX:-$HOME/.local}"
 else
   DEFAULT_PREFIX="$HOME/.local"
 fi
-PREFIX="$DEFAULT_PREFIX"
+PREFIX=$DEFAULT_PREFIX
 TMP_DIR=""
 
 usage() {
@@ -51,29 +51,36 @@ case "$(uname -s 2>/dev/null || echo unknown)" in
 esac
 
 if [ -n "${TERMUX_VERSION:-}" ]; then
-  echo "Platform: Termux"
-elif [ "$(uname -s)" = "Linux" ]; then
-  echo "Platform: Linux"
+  PLATFORM="Termux"
+else
+  PLATFORM="Linux"
+fi
+ARCH=$(uname -m 2>/dev/null || echo unknown)
+DISTRO="Linux"
+if [ -r /etc/os-release ]; then
+  . /etc/os-release
+  DISTRO="${PRETTY_NAME:-${NAME:-Linux}}"
 fi
 
-for tool in tar; do
+case "$PREFIX" in
+  /*) ;;
+  *)
+    echo "Installation prefix must be an absolute path: $PREFIX" >&2
+    echo "Example: --prefix \"$HOME/.local\"" >&2
+    exit 2 ;;
+esac
+
+echo "Platform: $PLATFORM"
+[ "$PLATFORM" = "Termux" ] || echo "Distribution: $DISTRO"
+echo "Architecture: $ARCH"
+echo "Install prefix: $PREFIX"
+
+for tool in tar mktemp mkdir rm install uname; do
   command -v "$tool" >/dev/null 2>&1 || {
-    echo "Missing required tool: $tool" >&2
+    echo "Missing required system tool: $tool" >&2
     exit 1
   }
 done
-
-if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
-  cat >&2 <<'EOF'
-Rust/Cargo was not found.
-Install Rust first, then rerun this installer.
-
-Debian/Ubuntu: install rustc, cargo, and build-essential using your package manager.
-Arch Linux: install rust and base-devel.
-Termux: pkg install rust git clang
-EOF
-  exit 1
-fi
 
 if command -v curl >/dev/null 2>&1; then
   DOWNLOAD="curl"
@@ -81,6 +88,35 @@ elif command -v wget >/dev/null 2>&1; then
   DOWNLOAD="wget"
 else
   echo "Install curl or wget, then retry." >&2
+  exit 1
+fi
+
+if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
+  cat >&2 <<'EOF'
+Rust/Cargo was not found.
+Install a Rust toolchain, then rerun this installer.
+
+Zorin OS / Ubuntu / Debian:
+  sudo apt update
+  sudo apt install build-essential curl ca-certificates rustc cargo
+
+For a newer Rust toolchain, install rustup from https://rustup.rs.
+Termux:
+  pkg install rust git clang
+EOF
+  exit 1
+fi
+
+RUST_VERSION=$(rustc --version 2>/dev/null || true)
+CARGO_VERSION=$(cargo --version 2>/dev/null || true)
+[ -n "$RUST_VERSION" ] || { echo "rustc is not working correctly." >&2; exit 1; }
+[ -n "$CARGO_VERSION" ] || { echo "cargo is not working correctly." >&2; exit 1; }
+echo "Toolchain: $RUST_VERSION / $CARGO_VERSION"
+
+mkdir -p "$PREFIX/bin"
+if [ ! -w "$PREFIX/bin" ]; then
+  echo "Installation directory is not writable: $PREFIX/bin" >&2
+  echo "Choose a user-owned prefix; VYSH does not need sudo to install." >&2
   exit 1
 fi
 
@@ -122,22 +158,22 @@ BINARY="$TMP_DIR/source/target/release/vysh"
   exit 1
 }
 
-BIN_DIR="$PREFIX/bin"
-mkdir -p "$BIN_DIR"
-install -m 755 "$BINARY" "$BIN_DIR/vysh"
+install -m 755 "$BINARY" "$PREFIX/bin/vysh"
 
 echo
-echo "VYSH Alpha installed at: $BIN_DIR/vysh"
+echo "VYSH Alpha installed at: $PREFIX/bin/vysh"
 case ":$PATH:" in
-  *":$BIN_DIR:"*) ;;
+  *":$PREFIX/bin:"*) ;;
   *)
-    echo "Add this directory to your PATH:"
-    echo "  export PATH=\"$BIN_DIR:\$PATH\""
+    echo "The install directory is not currently in PATH."
+    case "${SHELL##*/}" in
+      zsh) echo "Add to ~/.zshrc:  export PATH=\"$PREFIX/bin:\$PATH\"" ;;
+      fish) echo "Add to ~/.config/fish/config.fish:  fish_add_path $PREFIX/bin" ;;
+      *) echo "Add to ~/.profile:  export PATH=\"$PREFIX/bin:\$PATH\"" ;;
+    esac
     ;;
 esac
 echo "Run: vysh"
-echo "To register as a Linux login shell (optional):"
-echo "  curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/register-shell.sh -o register-vysh.sh"
-echo "  sudo sh register-vysh.sh \"$BIN_DIR/vysh\""
-echo "  chsh -s \"$BIN_DIR/vysh\""
-echo "Uninstall: curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh | sh"
+echo "Optional login-shell registration (Linux only):"
+echo "  sudo sh register-shell.sh \"$PREFIX/bin/vysh\""
+echo "Uninstall: sh uninstall.sh --prefix \"$PREFIX\""
