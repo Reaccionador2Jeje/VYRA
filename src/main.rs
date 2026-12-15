@@ -11,58 +11,36 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
     renderer::welcome(VERSION);
-
     let stdin = io::stdin();
     let mut stdout = io::stdout();
 
     loop {
         renderer::prompt(&mut stdout, &env::current_dir().unwrap_or_else(|_| PathBuf::from("?")));
-        if stdout.flush().is_err() {
-            break;
-        }
+        if stdout.flush().is_err() { break; }
 
         let mut line = String::new();
         match stdin.read_line(&mut line) {
-            Ok(0) => {
-                renderer::goodbye();
-                break;
-            }
+            Ok(0) => { renderer::goodbye(); break; }
             Ok(_) => {}
-            Err(error) => {
-                renderer::error(&format!("input error: {error}"));
-                continue;
-            }
+            Err(error) => { renderer::error(&format!("input error: {error}")); continue; }
         }
 
         let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
+        if line.is_empty() { continue; }
 
         let words = match parser::tokenize(line) {
             Ok(words) => words,
-            Err(message) => {
-                renderer::error(&message);
-                continue;
-            }
+            Err(message) => { renderer::error(&message); continue; }
         };
+        if words.is_empty() { continue; }
 
-        if words.is_empty() {
-            continue;
-        }
-
-        if !run_builtin(&words) {
-            run_external(&words);
-        }
+        if !run_builtin(&words) { run_external(&words); }
     }
 }
 
 fn run_builtin(words: &[String]) -> bool {
     match words[0].as_str() {
-        "exit" | "quit" => {
-            renderer::goodbye();
-            std::process::exit(0);
-        }
+        "exit" | "quit" => { renderer::goodbye(); std::process::exit(0); }
         "help" => renderer::help(),
         "version" => renderer::info(&format!("vysh {VERSION}")),
         "pwd" => match env::current_dir() {
@@ -70,11 +48,10 @@ fn run_builtin(words: &[String]) -> bool {
             Err(error) => renderer::error(&format!("cannot read current directory: {error}")),
         },
         "cd" => {
-            let destination = words.get(1).map(String::as_str)
-                .or_else(|| env::var("HOME").ok().as_deref().map(str::to_owned).as_deref());
+            let destination = words.get(1).cloned().or_else(|| env::var("HOME").ok());
             match destination {
                 Some(path) => {
-                    if let Err(error) = env::set_current_dir(path) {
+                    if let Err(error) = env::set_current_dir(&path) {
                         renderer::error(&format!("cd: {path}: {error}"));
                     }
                 }
@@ -99,9 +76,7 @@ fn run_external(words: &[String]) {
     match command.status() {
         Ok(status) => {
             if let Some(code) = status.code() {
-                if code != 0 {
-                    renderer::status(code);
-                }
+                if code != 0 { renderer::status(code); }
             }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
