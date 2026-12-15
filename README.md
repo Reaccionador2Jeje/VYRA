@@ -39,9 +39,14 @@ Termux requires Rust and the native build tools first:
 
 The installer supports Linux, including Termux. It requires `curl` or `wget`, `tar`, `rustc`, and `cargo`. It does not install system dependencies automatically.
 
-Uninstall from a VYRA source checkout:
+Uninstall:
 
-    sh uninstall.sh
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh | sh
+
+Or inspect the script first:
+
+    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh -o uninstall-vysh.sh
+    sh uninstall-vysh.sh
 
 ## Build and run
 
