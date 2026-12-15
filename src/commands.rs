@@ -57,7 +57,7 @@ pub fn expand_alias(words: &mut Vec<String>) {
 pub fn is_builtin(name: &str) -> bool {
     matches!(name,
         "ls"|"dir"|"cat"|"tac"|"head"|"tail"|"wc"|"mkdir"|"touch"|"cp"|"mv"|"rm"|"rmdir"|
-        "tree"|"stat"|"basename"|"dirname"|"realpath"|"readlink"|"which"|"whereis"|
+        "tree"|"find"|"ln"|"du"|"ps"|"free"|"uptime"|"file"|"stat"|"basename"|"dirname"|"realpath"|"readlink"|"which"|"whereis"|
         "whoami"|"hostname"|"uname"|"id"|"pwd"|"printenv"|"printf"|"history"|
         "alias"|"unalias"|"pushd"|"popd"|"dirs"|"grep"|"sort"|"uniq"|"cut"|"export"|
         "seq"|"sleep"|"true"|"false"|"test"|"["|"mktemp"|"help"|"command"
@@ -81,6 +81,13 @@ pub fn run(words: &[String]) -> bool {
         "rm" => cmd_rm(args),
         "rmdir" => cmd_rmdir(args),
         "tree" => cmd_tree(args),
+        "find" => cmd_find(args),
+        "ln" => cmd_ln(args),
+        "du" => cmd_du(args),
+        "ps" => cmd_ps(),
+        "free" => cmd_free(),
+        "uptime" => cmd_uptime(),
+        "file" => cmd_file(args),
         "stat" => cmd_stat(args),
         "basename" => cmd_basename_dirname(args, true),
         "dirname" => cmd_basename_dirname(args, false),
@@ -245,6 +252,133 @@ fn cmd_sleep(args:&[String]){if args.len()!=1{usage("sleep SECONDS");return;}mat
 fn cmd_test(args:&[String],bracket:bool){let args=if bracket&&args.last().is_some_and(|s|s=="]"){&args[..args.len()-1]}else{args};let result=match args{[v]=>!v.is_empty(),[op,v]if op=="-e"||op=="-f"||op=="-d"=>{let p=Path::new(v);if op=="-e"{p.exists()}else if op=="-f"{p.is_file()}else{p.is_dir()}},[a,op,b]if op=="="=>a==b,[a,op,b]if op=="!="=>{a!=b},[a,op,b]if op=="-eq"=>a.parse::<i64>().ok()==b.parse::<i64>().ok(),_=>false};if !result{eprintln!("vysh: test: condition is false");}}
 fn cmd_mktemp(args:&[String]){let template=args.first().map(String::as_str).unwrap_or("vysh.XXXXXX");let path=Path::new(template);let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));let name=path.file_name().unwrap_or_default().to_string_lossy();for n in 0..1000{let candidate=parent.join(name.replace("XXXXXX",&format!("{:06}",std::process::id().wrapping_add(n))));match OpenOptions::new().write(true).create_new(true).open(&candidate){Ok(_)=>{println!("{}",candidate.display());return;},Err(e)if e.kind()==io::ErrorKind::AlreadyExists=>continue,Err(e)=>{err(e);return;}}}err("mktemp: could not allocate unique file")}
 fn cmd_command(args:&[String]){if args.len()==2&&args[0]=="-v"{if is_builtin(&args[1]){println!("{} is a VYSH built-in",args[1]);}else if find_executable(&args[1]).is_some(){println!("{} is external",args[1]);}else{err(format!("{}: not found",args[1]));}}else if let Some(name)=args.first(){err(format!("command: use '{name}' directly; command -v is supported"));}else{usage("command -v NAME");}}
+
+
+fn cmd_find(args: &[String]) {
+    let root = args.first().map(String::as_str).unwrap_or(".");
+    let mut name: Option<&str> = None;
+    let mut kind: Option<char> = None;
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "-name" => { i += 1; name = args.get(i).map(String::as_str); }
+            "-type" => { i += 1; kind = args.get(i).and_then(|v| v.chars().next()); }
+            option => { err(format!("find: unsupported option {option}")); return; }
+        }
+        i += 1;
+    }
+    fn matches_name(value: &str, pattern: &str) -> bool {
+        if pattern == "*" { return true; }
+        if let Some(suffix) = pattern.strip_prefix('*') { return value.ends_with(suffix); }
+        if let Some(prefix) = pattern.strip_suffix('*') { return value.starts_with(prefix); }
+        value == pattern
+    }
+    fn visit(path: &Path, name: Option<&str>, kind: Option<char>, depth: usize) {
+        if depth > 32 { return; }
+        if let Ok(meta) = fs::symlink_metadata(path) {
+            let type_ok = kind.is_none_or(|k| (k == 'f' && meta.is_file()) || (k == 'd' && meta.is_dir()));
+            let name_ok = name.is_none_or(|pattern| matches_name(&path.file_name().unwrap_or_default().to_string_lossy(), pattern));
+            if type_ok && name_ok { println!("{}", path.display()); }
+            if meta.is_dir() {
+                if let Ok(entries) = fs::read_dir(path) {
+                    for entry in entries.flatten() { visit(&entry.path(), name, kind, depth + 1); }
+                }
+            }
+        }
+    }
+    visit(Path::new(root), name, kind, 0);
+}
+fn cmd_ln(args: &[String]) {
+    let (symbolic, rest) = if args.first().is_some_and(|v| v == "-s") { (true, &args[1..]) } else { (false, args) };
+    if rest.len() != 2 { usage("ln [-s] TARGET LINK_NAME"); return; }
+    #[cfg(unix)]
+    let result = if symbolic { std::os::unix::fs::symlink(&rest[0], &rest[1]) } else { fs::hard_link(&rest[0], &rest[1]) };
+    #[cfg(windows)]
+    let result = if symbolic { std::os::windows::fs::symlink_file(&rest[0], &rest[1]) } else { fs::hard_link(&rest[0], &rest[1]) };
+    if let Err(error) = result { err(format!("ln: {error}")); }
+}
+fn directory_size(path: &Path, depth: usize) -> u64 {
+    if depth > 32 { return 0; }
+    let Ok(meta) = fs::symlink_metadata(path) else { return 0; };
+    if meta.is_file() { return meta.len(); }
+    if !meta.is_dir() { return 0; }
+    fs::read_dir(path).map(|entries| entries.flatten().map(|entry| directory_size(&entry.path(), depth + 1)).sum()).unwrap_or(0)
+}
+fn cmd_du(args: &[String]) {
+    let paths: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
+    let paths = if paths.is_empty() { vec![&".".to_owned()] } else { paths };
+    for path in paths { println!("{:>12}  {}", directory_size(Path::new(path), 0), path); }
+}
+fn cmd_ps() {
+    #[cfg(target_os = "linux")]
+    {
+        println!("{:>7}  {:<24}  {}", "PID", "COMMAND", "STATE");
+        if let Ok(entries) = fs::read_dir("/proc") {
+            let mut processes = Vec::new();
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if !name.chars().all(|c| c.is_ascii_digit()) { continue; }
+                let comm = fs::read_to_string(entry.path().join("comm")).unwrap_or_else(|_| "?".into());
+                let stat = fs::read_to_string(entry.path().join("stat")).unwrap_or_default();
+                let state = stat.split_whitespace().nth(2).unwrap_or("?").to_owned();
+                processes.push((name.parse::<u32>().unwrap_or(0), comm.trim().to_owned(), state));
+            }
+            processes.sort_by_key(|p| p.0);
+            for (pid, comm, state) in processes { println!("{pid:>7}  {comm:<24}  {state}"); }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    println!("ps: native process listing is currently supported on Linux; try the system ps command.");
+}
+fn cmd_free() {
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(info) = fs::read_to_string("/proc/meminfo") {
+            let mut total = 0u64; let mut available = 0u64;
+            for line in info.lines() {
+                let mut parts = line.split_whitespace();
+                match parts.next() {
+                    Some("MemTotal:") => total = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                    Some("MemAvailable:") => available = parts.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                    _ => {}
+                }
+            }
+            println!("{:<12} {:>12} {:>12} {:>12}", "Memory", "Total", "Used", "Available");
+            println!("{:<12} {:>9} MiB {:>9} MiB {:>9} MiB", "RAM", total / 1024, total.saturating_sub(available) / 1024, available / 1024);
+            return;
+        }
+    }
+    println!("free: memory statistics are not available on this platform.");
+}
+fn cmd_uptime() {
+    #[cfg(target_os = "linux")]
+    if let Ok(data) = fs::read_to_string("/proc/uptime") {
+        if let Some(seconds) = data.split_whitespace().next().and_then(|v| v.parse::<f64>().ok()) {
+            let total = seconds as u64;
+            println!("up {} days, {:02}:{:02}", total / 86400, (total / 3600) % 24, (total / 60) % 60);
+            return;
+        }
+    }
+    println!("uptime: system uptime is not available on this platform.");
+}
+fn cmd_file(args: &[String]) {
+    if args.is_empty() { usage("file PATH..."); return; }
+    for path in args {
+        match fs::read(path) {
+            Ok(bytes) => {
+                let kind = if bytes.is_empty() { "empty" }
+                    else if bytes.starts_with(b"\\x7fELF") { "ELF executable" }
+                    else if bytes.starts_with(b"\\x89PNG\\r\\n\\x1a\\n") { "PNG image" }
+                    else if bytes.starts_with(b"\\xff\\xd8\\xff") { "JPEG image" }
+                    else if bytes.starts_with(b"%PDF-") { "PDF document" }
+                    else if std::str::from_utf8(&bytes).is_ok() { "UTF-8 text" }
+                    else { "data" };
+                println!("{path}: {kind}");
+            }
+            Err(error) => err(format!("file: {path}: {error}")),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
