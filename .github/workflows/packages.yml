@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Linux packages (\${{ matrix.rust_target }})
+    name: Build Linux packages (${{ matrix.rust_target }})
     strategy:
       fail-fast: false
       matrix:
@@ -26,7 +26,7 @@ jobs:
             deb_arch: arm64
             rpm_arch: aarch64
             archive_arch: aarch64
-    runs-on: \${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: \${{ matrix.rust_target }}
+          targets: ${{ matrix.rust_target }}
 
       - name: Install package builders
         run: |
@@ -42,27 +42,27 @@ jobs:
           cargo install cargo-generate-rpm --locked
 
       - name: Build optimized VYSH
-        run: cargo build --release --locked --target \${{ matrix.rust_target }}
+        run: cargo build --release --locked --target ${{ matrix.rust_target }}
 
       - name: Prepare package staging path
         run: |
           mkdir -p dist
-          install -Dm755 "target/\${{ matrix.rust_target }}/release/vysh" target/release/vysh
+          install -Dm755 "target/${{ matrix.rust_target }}/release/vysh" target/release/vysh
 
       - name: Build Debian package
         run: |
-          cargo deb --no-build --output "dist/vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.deb_arch }}.deb"
+          cargo deb --no-build --output "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.deb_arch }}.deb"
 
       - name: Build RPM package
         run: |
-          cargo generate-rpm --output "dist/vysh-\${GITHUB_REF_NAME#v}-1.\${{ matrix.rpm_arch }}.rpm"
+          cargo generate-rpm --output "dist/vysh-${GITHUB_REF_NAME#v}-1.${{ matrix.rpm_arch }}.rpm"
 
       - name: Build portable archive
         run: |
-          mkdir -p "dist/vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.archive_arch }}/bin"
-          install -m755 target/release/vysh "dist/vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.archive_arch }}/bin/vysh"
-          install -m644 README.md LICENSE "dist/vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.archive_arch }}/"
-          tar -C dist -czf "dist/vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.archive_arch }}.tar.gz" "vysh-\${GITHUB_REF_NAME#v}-\${{ matrix.archive_arch }}"
+          mkdir -p "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin"
+          install -m755 target/release/vysh "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin/vysh"
+          install -m644 README.md LICENSE "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/"
+          tar -C dist -czf "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}.tar.gz" "vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}"
 
       - name: Generate SHA256 checksums
         run: |
@@ -72,7 +72,7 @@ jobs:
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:
-          name: vysh-packages-\${{ matrix.archive_arch }}
+          name: vysh-packages-${{ matrix.archive_arch }}
           path: dist/*
           if-no-files-found: error
           retention-days: 14
