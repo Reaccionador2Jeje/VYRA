@@ -487,15 +487,17 @@ fn run_external(words: &[String]) {
 
     match command.status() {
         Ok(status) => {
-            if let Some(code) = status.code() {
-                if code != 0 {
-                    renderer::status(code);
-                }
-            }
+            let code = status.code().unwrap_or(128);
+            env::set_var("VYSH_STATUS", code.to_string());
+            if code != 0 { renderer::status(code); }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            env::set_var("VYSH_STATUS", "127");\n            renderer::error(&format!("command not found: {}", words[0]));
+            env::set_var("VYSH_STATUS", "127");
+            renderer::error(&format!("command not found: {}", words[0]));
         }
-        Err(error) => { env::set_var("VYSH_STATUS", "126"); renderer::error(&format!("could not execute {}: {error}", words[0])); },
+        Err(error) => {
+            env::set_var("VYSH_STATUS", "126");
+            renderer::error(&format!("could not execute {}: {error}", words[0]));
+        }
     }
 }
