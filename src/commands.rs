@@ -1,4 +1,4 @@
-macro_rules! outln { ($($arg:tt)*) => {{ crate::renderer::output(&format!($($arg)*)); }}; }
+macro_rules! outln { () => {{ crate::renderer::output(""); }}; ($($arg:tt)+) => {{ crate::renderer::output(&format!($($arg)+)); }}; }
 
 use std::{
     collections::VecDeque,
