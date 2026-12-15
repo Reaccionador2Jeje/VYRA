@@ -2,6 +2,7 @@ name: VYSH Packages
 
 on:
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
@@ -42,7 +43,7 @@ jobs:
           cargo install cargo-generate-rpm --locked
 
       - name: Build optimized VYSH
-        run: cargo build --release --locked --target ${{ matrix.rust_target }}
+        run: cargo build --release --target ${{ matrix.rust_target }}
 
       - name: Prepare package staging path
         run: |
@@ -67,7 +68,7 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd dist
-          sha256sum * > SHA256SUMS
+          sha256sum * > "SHA256SUMS-${{ matrix.archive_arch }}"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
