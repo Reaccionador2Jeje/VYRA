@@ -1,8 +1,11 @@
 mod ansi;
+mod canvas;
 mod parser;
 mod renderer;
+mod vaf;
 
 use std::env;
+use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -61,9 +64,27 @@ fn run_builtin(words: &[String]) -> bool {
         "echo" => println!("{}", words[1..].join(" ")),
         "clear" => renderer::clear(),
         "vysh" => renderer::welcome(VERSION),
+        "art" => render_vaf(include_str!("../examples/welcome.vaf")),
+        "vaf" => {
+            if let Some(path) = words.get(1) {
+                match fs::read_to_string(path) {
+                    Ok(source) => render_vaf(&source),
+                    Err(error) => renderer::error(&format!("vaf: {path}: {error}")),
+                }
+            } else {
+                renderer::error("usage: vaf FILE");
+            }
+        }
         _ => return false,
     }
     true
+}
+
+fn render_vaf(source: &str) {
+    match vaf::Document::parse(source) {
+        Ok(document) => println!("{}", document.render(ansi::enabled())),
+        Err(error) => renderer::error(&error),
+    }
 }
 
 fn run_external(words: &[String]) {
