@@ -570,7 +570,7 @@ fn update_vysh(args: &[String]) {
             if updates_default_shell {
                 let still_registered = login_shell.as_ref().is_some_and(|shell| {
                     fs::read_to_string("/etc/shells")
-                        .map(|contents| contents.lines().any(|line| line.trim() == shell.to_string_lossy()))
+                        .map(|contents| contents.lines().any(|line| line.trim() == shell.to_string_lossy().as_ref()))
                         .unwrap_or(false)
                 });
                 if executable.is_file() && still_registered {
