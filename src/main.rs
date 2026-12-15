@@ -178,6 +178,9 @@ fn run_builtin(words: &[String]) -> bool {
         "default-shell" => set_default_shell(words.get(1).map(String::as_str)),
         "switch-shell" => switch_shell(words.get(1).map(String::as_str)),
         "type" => describe_commands(&words[1..]),
+        "set" => set_variable(&words[1..]),
+        "unset" => unset_variable(&words[1..]),
+        "env" => print_environment(),
         _ => return false,
     }
     true
@@ -201,7 +204,51 @@ fn is_builtin(name: &str) -> bool {
             | "default-shell"
             | "switch-shell"
             | "type"
+            | "set"
+            | "unset"
+            | "env"
     )
+}
+
+
+fn set_variable(args: &[String]) {
+    if args.len() < 2 {
+        renderer::error("usage: set NAME VALUE");
+        return;
+    }
+    if !valid_variable_name(&args[0]) {
+        renderer::error("set: invalid variable name");
+        return;
+    }
+    env::set_var(&args[0], args[1..].join(" "));
+}
+
+fn unset_variable(args: &[String]) {
+    if args.is_empty() {
+        renderer::error("usage: unset NAME...");
+        return;
+    }
+    for name in args {
+        if valid_variable_name(name) {
+            env::remove_var(name);
+        } else {
+            renderer::error(&format!("unset: invalid variable name: {name}"));
+        }
+    }
+}
+
+fn print_environment() {
+    let mut entries: Vec<_> = env::vars().collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    for (name, value) in entries {
+        println!("{name}={value}");
+    }
+}
+
+fn valid_variable_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(ch) if ch == '_' || ch.is_ascii_alphabetic())
+        && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
 }
 
 fn describe_commands(names: &[String]) {
