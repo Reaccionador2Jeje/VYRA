@@ -2,11 +2,11 @@
 
 **VYSH — The Art of Command.**
 
-VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and a keyboard-driven command atlas for browsing and launching commands. VYSH is a shell, not a desktop environment or a painting application.
+VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and Atlas, a full-screen freeform command prompt. VYSH is a shell, not a desktop environment or a painting application.
 
 ## Terminal visual language
 
-VYSH is a command shell first. Built-in informational output is rendered with a consistent ASCII/Unicode glyph vocabulary and TrueColor accents. Commands that intentionally emit file contents or transformed text (`cat`, `head`, `tail`, `grep`, `sort`, `uniq`, `cut`, `printf`, and `seq`) keep their data output intact for scripts and future pipelines. The `atlas` command (also available as `tui`) opens a full-screen keyboard-driven Command Atlas. Select a command and press Enter to execute it directly; there is no painting workspace or desktop UI.
+VYSH is a command shell first. Built-in informational output is rendered with a consistent ASCII/Unicode glyph vocabulary and TrueColor accents. Commands that intentionally emit file contents or transformed text (`cat`, `head`, `tail`, `grep`, `sort`, `uniq`, `cut`, `printf`, and `seq`) keep their data output intact for scripts and future pipelines. The `atlas` command (also available as `tui`) opens a full-screen keyboard-driven prompt. Type any command supported by the VYSH command engine and press Enter; use the arrow keys for history and Esc or Ctrl+C to return to the regular prompt. Atlas is not a command catalogue: it is an alternative full-screen way to interact with the shell. External programs keep their own output intact, while Atlas adds a styled execution header, exit status, and duration.
 
 ## Implemented
 
@@ -25,7 +25,7 @@ VYSH is a command shell first. Built-in informational output is rendered with a 
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
-- **Command Atlas:** full-screen TUI for browsing and executing curated shell commands without typing them manually. Use arrow keys to navigate categories and commands, Enter to execute, and Q/Esc to return.
+- **Atlas:** full-screen freeform TUI prompt. Type and execute any command through the VYSH engine, navigate command history with ↑/↓, and return with Esc or Ctrl+C. Each execution receives a styled status and duration footer.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
 ## Install VYSH Alpha
@@ -174,11 +174,11 @@ The package artifacts are not yet hosted in signed official APT, RPM, Alpine, Vo
 ## Roadmap
 
 - VAF: backgrounds, alignment, layers, reusable components, and validation.
-- TUI: richer widgets, text input, search, and mouse support.
+- Atlas: command-line editing, search through history, and optional mouse support.
 - Drawing: rectangle, ellipse, fill, layers, undo/redo, and multiple export targets.
 - Canvas: Unicode width handling, fills, lines, and layout helpers.
 - Renderer: terminal capability detection and graceful resize handling.
-- TUI: full-screen interactive terminal applications.
+- TUI toolkit: reusable full-screen interactive terminal components.
 - Shell language: expressions, pipelines, redirects, scripting, job control, command substitution, and completion. These are not yet implemented. Basic environment variable expansion and a broad native command set are implemented.
 
 VYSH is terminal-first. A desktop environment is outside the project scope.
