@@ -233,7 +233,11 @@ fn run_builtin(words: &[String]) -> bool {
         "source" | "." => source_file(words.get(1).map(String::as_str)),
         "read" => read_variable(&words[1..]),
         "update" => update_vysh(&words[1..]),
-        "tui" => match tui::launch() { Ok(()) => {}, Err(error) => renderer::error(&format!("tui: {error}")) },
+        "atlas" | "tui" => match tui::launch() {
+            Ok(Some(command)) => run_line(&command),
+            Ok(None) => {},
+            Err(error) => renderer::error(&format!("atlas: {error}")),
+        },
         _ => return false,
     }
     true
@@ -266,6 +270,7 @@ fn is_builtin(name: &str) -> bool {
             | "logout"
             | "update"
             | "tui"
+            | "atlas"
     )
 }
 
