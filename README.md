@@ -16,7 +16,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - Quoted arguments and escaped characters; single quotes suppress variable expansion.
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
-- **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
+- **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.\n- **Full-screen TUI:** alternate-screen workspace with keyboard navigation and a drawing studio.\n- **Drawing Studio:** movable cursor, six TrueColor palette entries, brush and line tools, erase/clear, and VAF export to `vysh-drawing.vaf`.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
 ## Install VYSH Alpha
@@ -125,7 +125,7 @@ Run a VAF file with `vaf path/to/file.vaf`; run the built-in showcase with `art`
 
 ## Roadmap
 
-- VAF: backgrounds, alignment, layers, reusable components, and validation.
+- VAF: backgrounds, alignment, layers, reusable components, and validation.\n- TUI: resize-aware layouts, richer widgets, text input and mouse support.\n- Drawing: rectangle, ellipse, fill, layers, undo/redo, and multiple export targets.
 - Canvas: Unicode width handling, fills, lines, and layout helpers.
 - Renderer: terminal capability detection and graceful resize handling.
 - TUI: full-screen interactive terminal applications.
