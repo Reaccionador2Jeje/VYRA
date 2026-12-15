@@ -7,7 +7,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 ## Implemented
 
 - Rust interactive read/evaluate loop.
-- Built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, and `exit`.
+- Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, and `update`.\n- File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.\n- Text tools: `grep`, `sort`, `uniq`, `cut`, and `printf`.\n- Environment and session tools: `which`, `whereis`, `printenv`, `history`, `alias`, `unalias`, `pushd`, `popd`, and `dirs`.\n- System and utility commands: `whoami`, `hostname`, `uname`, `id`, `seq`, `sleep`, `true`, `false`, `test`, `[`, and `mktemp`.
 - External program execution through the operating system.
 - Shell startup flags: `-i`, `-l` / `--login`, `-c`, `--help`, and `--version`.
 - `type COMMAND...` to identify VYSH built-ins and executables found through `PATH`.
@@ -147,6 +147,6 @@ Run a VAF file with `vaf path/to/file.vaf`; run the built-in showcase with `art`
 - Canvas: Unicode width handling, fills, lines, and layout helpers.
 - Renderer: terminal capability detection and graceful resize handling.
 - TUI: full-screen interactive terminal applications.
-- Shell language: expressions, pipelines, redirects, scripting, job control, and completion. Basic environment variable expansion is now implemented.
+- Shell language: expressions, pipelines, redirects, scripting, job control, command substitution, and completion. These are not yet implemented. Basic environment variable expansion and a broad native command set are implemented.
 
 VYSH is terminal-first. A desktop environment is outside the project scope.
