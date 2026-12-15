@@ -2,6 +2,7 @@ mod ansi;
 mod canvas;
 mod parser;
 mod renderer;
+mod tui;
 mod vaf;
 
 use std::env;
@@ -182,6 +183,8 @@ fn run_builtin(words: &[String]) -> bool {
         "unset" => unset_variable(&words[1..]),
         "env" => print_environment(),
         "update" => update_vysh(&words[1..]),
+        "tui" => match tui::launch() { Ok(()) => {}, Err(error) => renderer::error(&format!("tui: {error}")) },
+        "draw" => match tui::launch() { Ok(()) => {}, Err(error) => renderer::error(&format!("draw: {error}")) },
         _ => return false,
     }
     true
