@@ -91,7 +91,61 @@ else
   exit 1
 fi
 
+show_toolchain_help() {
+  echo "Rust/Cargo is required to build VYSH. Install Rust and a C toolchain using your distribution's package manager:" >&2
+  case "$ID" in
+    zorin|ubuntu|debian|linuxmint|pop|elementary)
+      echo "  sudo apt update && sudo apt install build-essential curl ca-certificates tar rustc cargo" >&2 ;;
+    fedora)
+      echo "  sudo dnf install gcc gcc-c++ make curl ca-certificates tar rust cargo" >&2 ;;
+    rhel|centos|rocky|almalinux|ol)
+      echo "  sudo dnf groupinstall \"Development Tools\" && sudo dnf install curl ca-certificates tar rust cargo" >&2 ;;
+    arch|manjaro|endeavouros|garuda)
+      echo "  sudo pacman -S --needed base-devel curl ca-certificates tar rust" >&2 ;;
+    opensuse*|sles)
+      echo "  sudo zypper install -t pattern devel_basis && sudo zypper install curl ca-certificates tar rust cargo" >&2 ;;
+    alpine)
+      echo "  sudo apk add build-base curl ca-certificates tar rust cargo" >&2 ;;
+    void)
+      echo "  sudo xbps-install -S base-devel curl ca-certificates tar rust cargo" >&2 ;;
+    gentoo)
+      echo "  sudo emerge --ask sys-devel/gcc net-misc/curl app-arch/tar dev-lang/rust" >&2 ;;
+    mageia)
+      echo "  sudo urpmi gcc make curl ca-certificates tar rust cargo" >&2 ;;
+    *)
+      if command -v nix-shell >/dev/null 2>&1; then
+        echo "  nix-shell -p rustc cargo gcc curl gnutar" >&2
+      elif command -v guix >/dev/null 2>&1; then
+        echo "  guix shell rust cargo gcc-toolchain curl tar" >&2
+      elif command -v zypper >/dev/null 2>&1; then
+        echo "  sudo zypper install gcc make curl ca-certificates tar rust cargo" >&2
+      elif command -v dnf >/dev/null 2>&1; then
+        echo "  sudo dnf install gcc make curl ca-certificates tar rust cargo" >&2
+      elif command -v pacman >/dev/null 2>&1; then
+        echo "  sudo pacman -S --needed base-devel curl ca-certificates tar rust" >&2
+      elif command -v apk >/dev/null 2>&1; then
+        echo "  sudo apk add build-base curl ca-certificates tar rust cargo" >&2
+      elif command -v xbps-install >/dev/null 2>&1; then
+        echo "  sudo xbps-install -S base-devel curl ca-certificates tar rust cargo" >&2
+      else
+        echo "  Install a C compiler/linker, curl or wget, tar, rustc and cargo." >&2
+      fi ;;
+  esac
+  echo "If your distro's Rust package is outdated, use the official rustup toolchain: https://rustup.rs" >&2
+}
+
+ID=""
+ID_LIKE=""
+if [ -r /etc/os-release ]; then
+  ID=""
+  ID_LIKE=""
+  . /etc/os-release
+fi
+
 if ! command -v cargo >/dev/null 2>&1 || ! command -v rustc >/dev/null 2>&1; then
+  show_toolchain_help
+  exit 1
+fi
   cat >&2 <<'EOF'
 Rust/Cargo was not found.
 Install a Rust toolchain, then rerun this installer.
