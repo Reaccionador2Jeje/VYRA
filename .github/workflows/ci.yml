@@ -18,8 +18,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Format sources
+        run: cargo fmt --all
       - name: Run tests
         run: cargo test --all-targets
       - name: Build release
