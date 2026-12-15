@@ -1,5 +1,6 @@
 mod ansi;
 mod canvas;
+mod commands;
 mod parser;
 mod renderer;
 mod tui;
@@ -122,7 +123,8 @@ fn run_line(line: &str) {
         return;
     }
 
-    let words = match parser::tokenize(line) {
+    commands::record_history(line);
+    let mut words = match parser::tokenize(line) {
         Ok(words) => words,
         Err(message) => {
             renderer::error(&message);
@@ -132,6 +134,7 @@ fn run_line(line: &str) {
     if words.is_empty() {
         return;
     }
+    commands::expand_alias(&mut words);
 
     if !run_builtin(&words) {
         run_external(&words);
@@ -139,6 +142,7 @@ fn run_line(line: &str) {
 }
 
 fn run_builtin(words: &[String]) -> bool {
+    if commands::run(words) { return true; }
     match words[0].as_str() {
         "exit" | "quit" => {
             renderer::goodbye();
@@ -191,7 +195,7 @@ fn run_builtin(words: &[String]) -> bool {
 }
 
 fn is_builtin(name: &str) -> bool {
-    matches!(
+    commands::is_builtin(name) || matches!(
         name,
         "exit"
             | "quit"
