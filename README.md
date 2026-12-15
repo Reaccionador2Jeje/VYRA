@@ -198,6 +198,27 @@ Supported elements:
 
 Run a VAF file with `vaf path/to/file.vaf`; run the built-in showcase with `art`.
 
+## Binary packages
+
+Version tags matching the Cargo package version (for example, `v0.1.0`) trigger the multi-architecture package workflow. It builds Linux packages for x86_64 and aarch64 and attaches Debian `.deb`, RPM `.rpm`, portable `.tar.gz` archives, and SHA-256 checksums to the GitHub Release.
+
+The generated packages can be installed locally:
+
+**Debian / Ubuntu / Zorin / Mint**
+
+    sudo apt install ./vysh_VERSION_amd64.deb
+
+**Fedora / RHEL family / openSUSE / Mageia**
+
+    sudo dnf install ./vysh-VERSION-1.x86_64.rpm
+    # or use zypper / urpmi with the same RPM file
+
+**Arch Linux**
+
+The community packaging recipe is in `packaging/arch/PKGBUILD`. It can be built with `makepkg -si` after checking out a matching version tag. AUR publication is a separate maintainer submission.
+
+The package artifacts are not yet hosted in signed official APT, RPM, Alpine, Void, Gentoo, Nix, Guix, or Termux repositories. See [packaging/README.md](packaging/README.md) for the integration status and submission requirements.
+
 ## Roadmap
 
 - VAF: backgrounds, alignment, layers, reusable components, and validation.
