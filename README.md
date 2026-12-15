@@ -8,7 +8,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 
 - Rust interactive read/evaluate loop.
 - Core built-ins: `help`, `pwd`, `cd`, `echo`, `clear`, `version`, `art`, `vaf`, `exit`, `quit`, `type`, `set`, `unset`, `env`, `export`, and `update`.
-- File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.
+- File and directory commands: `ls`, `cat`, `tac`, `head`, `tail`, `wc`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `tree`, `find`, `ln`, `du`, `file`, `ps`, `free`, `uptime`, `stat`, `basename`, `dirname`, `realpath`, and `readlink`.
 - Text tools: `grep`, `sort`, `uniq`, `cut`, and `printf`.
 - Environment and session tools: `which`, `whereis`, `printenv`, `history`, `alias`, `unalias`, `pushd`, `popd`, and `dirs`.
 - System and utility commands: `whoami`, `hostname`, `uname`, `id`, `seq`, `sleep`, `true`, `false`, `test`, `[`, and `mktemp`.
