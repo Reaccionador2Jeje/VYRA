@@ -70,7 +70,7 @@ impl Canvas {
             }
             if color_enabled { output.push_str("\x1b[0m"); }
             active = None;
-            if y + 1 < self.height { output.push('\\n'); }
+            if y + 1 < self.height { output.push('\n'); }
         }
         output
     }
@@ -91,7 +91,7 @@ mod tests {
     fn draws_box_corners() {
         let mut canvas = Canvas::new(5, 3);
         canvas.box_outline(0, 0, 5, 3, Some(Color(1, 2, 3)));
-        assert_eq!(canvas.render(false), "+---+\\n|   |\\n+---+");
+        assert_eq!(canvas.render(false), "+---+\n|   |\n+---+");
     }
 
     #[test]
