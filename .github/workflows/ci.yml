@@ -19,7 +19,7 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Validate installer scripts
-        run: sh -n install.sh uninstall.sh
+        run: sh -n install.sh uninstall.sh register-shell.sh
       - name: Format sources
         run: cargo fmt --all
       - name: Run tests
