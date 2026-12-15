@@ -1,0 +1,234 @@
+use std::{
+    collections::VecDeque,
+    env,
+    fs::{self, OpenOptions},
+    io::{self, BufRead, Read, Write},
+    path::{Path, PathBuf},
+    sync::{Mutex, OnceLock},
+    thread,
+    time::Duration,
+};
+
+static HISTORY: OnceLock<Mutex<VecDeque<String>>> = OnceLock::new();
+static DIR_STACK: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
+static ALIASES: OnceLock<Mutex<std::collections::BTreeMap<String, String>>> = OnceLock::new();
+
+fn history() -> &'static Mutex<VecDeque<String>> { HISTORY.get_or_init(|| Mutex::new(load_history())) }
+fn dirs() -> &'static Mutex<Vec<PathBuf>> { DIR_STACK.get_or_init(|| Mutex::new(Vec::new())) }
+fn aliases() -> &'static Mutex<std::collections::BTreeMap<String, String>> { ALIASES.get_or_init(|| Mutex::new(std::collections::BTreeMap::new())) }
+
+fn history_path() -> Option<PathBuf> { env::var_os("HOME").map(PathBuf::from).map(|p| p.join(".vysh_history")) }
+fn load_history() -> VecDeque<String> {
+    let mut result = VecDeque::new();
+    if let Some(path) = history_path() {
+        if let Ok(file) = fs::File::open(path) {
+            for line in io::BufReader::new(file).lines().map_while(Result::ok).take(500) { result.push_back(line); }
+        }
+    }
+    result
+}
+
+pub fn record_history(line: &str) {
+    let line = line.trim();
+    if line.is_empty() { return; }
+    if let Ok(mut entries) = history().lock() {
+        if entries.back().is_some_and(|last| last == line) { return; }
+        entries.push_back(line.to_owned());
+        while entries.len() > 500 { entries.pop_front(); }
+    }
+    if let Some(path) = history_path() {
+        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+}
+
+pub fn expand_alias(words: &mut Vec<String>) {
+    if words.is_empty() { return; }
+    let Ok(table) = aliases().lock() else { return; };
+    if let Some(value) = table.get(&words[0]) {
+        if let Ok(mut replacement) = crate::parser::tokenize(value) {
+            replacement.extend(words.iter().skip(1).cloned());
+            *words = replacement;
+        }
+    }
+}
+
+pub fn is_builtin(name: &str) -> bool {
+    matches!(name,
+        "ls"|"dir"|"cat"|"tac"|"head"|"tail"|"wc"|"mkdir"|"touch"|"cp"|"mv"|"rm"|"rmdir"|
+        "tree"|"stat"|"basename"|"dirname"|"realpath"|"readlink"|"which"|"whereis"|
+        "whoami"|"hostname"|"uname"|"id"|"pwd"|"printenv"|"printf"|"history"|
+        "alias"|"unalias"|"pushd"|"popd"|"dirs"|"grep"|"sort"|"uniq"|"cut"|
+        "seq"|"sleep"|"true"|"false"|"test"|"["|"mktemp"|"help"|"command"
+    )
+}
+
+pub fn run(words: &[String]) -> bool {
+    if words.is_empty() { return true; }
+    let args = &words[1..];
+    match words[0].as_str() {
+        "ls"|"dir" => cmd_ls(args),
+        "cat" => cmd_cat(args, false),
+        "tac" => cmd_cat(args, true),
+        "head" => cmd_head_tail(args, true),
+        "tail" => cmd_head_tail(args, false),
+        "wc" => cmd_wc(args),
+        "mkdir" => cmd_mkdir(args),
+        "touch" => cmd_touch(args),
+        "cp" => cmd_copy_move(args, false),
+        "mv" => cmd_copy_move(args, true),
+        "rm" => cmd_rm(args),
+        "rmdir" => cmd_rmdir(args),
+        "tree" => cmd_tree(args),
+        "stat" => cmd_stat(args),
+        "basename" => cmd_basename_dirname(args, true),
+        "dirname" => cmd_basename_dirname(args, false),
+        "realpath" => cmd_realpath(args),
+        "readlink" => cmd_readlink(args),
+        "which"|"whereis" => cmd_which(args),
+        "whoami" => println!("{}", env::var("USER").or_else(|_| env::var("USERNAME")).unwrap_or_else(|_| "unknown".into())),
+        "hostname" => cmd_hostname(),
+        "uname" => cmd_uname(args),
+        "id" => cmd_id(),
+        "printenv" => cmd_printenv(args),
+        "printf" => cmd_printf(args),
+        "history" => cmd_history(args),
+        "alias" => cmd_alias(args),
+        "unalias" => cmd_unalias(args),
+        "pushd" => cmd_pushd(args),
+        "popd" => cmd_popd(),
+        "dirs" => cmd_dirs(),
+        "grep" => cmd_grep(args),
+        "sort" => cmd_sort(args),
+        "uniq" => cmd_uniq(args),
+        "cut" => cmd_cut(args),
+        "seq" => cmd_seq(args),
+        "sleep" => cmd_sleep(args),
+        "true" => {},
+        "false" => eprintln!("vysh: false (status 1)"),
+        "test"|"[" => cmd_test(&words[1..], words[0] == "["),
+        "mktemp" => cmd_mktemp(args),
+        "command" => cmd_command(args),
+        _ => return false,
+    }
+    true
+}
+
+fn err(message: impl std::fmt::Display) { eprintln!("vysh: {message}"); }
+fn usage(message: &str) { err(format!("usage: {message}")); }
+fn input_lines(path: Option<&String>) -> io::Result<Vec<String>> {
+    let mut text = String::new();
+    match path {
+        None | Some(s) if path.is_none() || s == "-" => io::stdin().read_to_string(&mut text)?,
+        Some(path) => fs::read_to_string(path).map(|s| text = s)?,
+    };
+    Ok(text.lines().map(str::to_owned).collect())
+}
+
+fn cmd_ls(args: &[String]) {
+    let mut all = false; let mut long = false; let mut paths = Vec::new();
+    for arg in args { match arg.as_str() { "-a"|"--all" => all=true, "-l"|"--long" => long=true, "-la"|"-al" => {all=true;long=true;}, _ if arg.starts_with('-') => err(format!("ls: unsupported option {arg}")), _ => paths.push(arg.clone()) } }
+    if paths.is_empty() { paths.push(".".into()); }
+    for (index, path) in paths.iter().enumerate() {
+        if paths.len()>1 { if index>0 { println!(); } println!("{path}:"); }
+        match fs::metadata(path) {
+            Ok(meta) if meta.is_file() => print_entry(Path::new(path), &meta, long),
+            Ok(meta) if meta.is_dir() => match fs::read_dir(path) {
+                Ok(entries) => {
+                    let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
+                    entries.sort_by_key(|e| e.file_name());
+                    for entry in entries {
+                        let name=entry.file_name().to_string_lossy().into_owned();
+                        if !all && name.starts_with('.') { continue; }
+                        match entry.metadata() { Ok(meta)=>print_entry(&entry.path(),&meta,long), Err(e)=>err(format!("ls: {name}: {e}")) }
+                    }
+                }
+                Err(e)=>err(format!("ls: {path}: {e}")),
+            },
+            Ok(_) => println!("{path}"),
+            Err(e)=>err(format!("ls: {path}: {e}")),
+        }
+    }
+}
+fn print_entry(path:&Path, meta:&fs::Metadata, long:bool) {
+    let name=path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+    if long { println!("{:>10}  {:>12}  {}", if meta.is_dir(){"directory"}else{"file"},meta.len(),name); }
+    else if meta.is_dir(){println!("{name}/");} else {println!("{name}");}
+}
+fn cmd_cat(args:&[String], reverse:bool) {
+    let paths:Vec<_>=args.iter().filter(|s|!s.starts_with('-')).collect();
+    if paths.is_empty() { let mut text=String::new(); if let Err(e)=io::stdin().read_to_string(&mut text){err(e);return;} if reverse { for line in text.lines().rev(){println!("{line}");} } else {print!("{text}");} return; }
+    for path in paths { match fs::read_to_string(path) { Ok(text)=>if reverse {for line in text.lines().rev(){println!("{line}");}}else{print!("{text}");}, Err(e)=>err(format!("{}: {path}: {e}",if reverse{"tac"}else{"cat"})) } }
+}
+fn cmd_head_tail(args:&[String], head:bool) {
+    let mut count=10usize; let mut file=None; let mut i=0;
+    while i<args.len(){if args[i]=="-n" {i+=1;if let Some(n)=args.get(i){count=n.parse().unwrap_or(10);}else{usage("head|tail [-n COUNT] [FILE]");return;}}else if let Some(n)=args[i].strip_prefix("-"){if let Ok(v)=n.parse(){count=v;}else{file=Some(args[i].clone());}}else{file=Some(args[i].clone());}i+=1;}
+    match input_lines(file.as_ref()) {Ok(lines)=>{let selected:Vec<_>=if head{lines.into_iter().take(count).collect()}else{let start=lines.len().saturating_sub(count);lines.into_iter().skip(start).collect()};for line in selected{println!("{line}");}},Err(e)=>err(e)}
+}
+fn cmd_wc(args:&[String]) {
+    let mut lines=0usize;let mut words=0usize;let mut bytes=0usize;let mut files=Vec::new();
+    for arg in args { if arg.starts_with('-') {continue;} files.push(arg); }
+    if files.is_empty(){files.push(&"-".to_owned());}
+    for path in files {let content=if *path=="-"{let mut s=String::new();if io::stdin().read_to_string(&mut s).is_err(){continue;}s}else{match fs::read_to_string(path){Ok(s)=>s,Err(e)=>{err(format!("wc: {path}: {e}"));continue;}}};lines+=content.lines().count();words+=content.split_whitespace().count();bytes+=content.len();println!("{:>8} {:>8} {:>8} {}",content.lines().count(),content.split_whitespace().count(),content.len(),path);}
+    if args.len()>1 {println!("{lines:>8} {words:>8} {bytes:>8} total");}
+}
+fn cmd_mkdir(args:&[String]) {
+    let mut parents=false;let mut paths=Vec::new();for a in args{if a=="-p"||a=="--parents"{parents=true;}else{paths.push(a);}}
+    if paths.is_empty(){usage("mkdir [-p] DIRECTORY...");return;}
+    for p in paths {let result=if parents{fs::create_dir_all(p)}else{fs::create_dir(p)};if let Err(e)=result{err(format!("mkdir: {p}: {e}"));}}
+}
+fn cmd_touch(args:&[String]) {if args.is_empty(){usage("touch FILE...");return;}for p in args{if let Err(e)=OpenOptions::new().create(true).append(true).open(p){err(format!("touch: {p}: {e}"));}}}
+fn cmd_copy_move(args:&[String], moving:bool) {
+    if args.len()!=2{usage(if moving{"mv SOURCE DEST"}else{"cp SOURCE DEST"});return;}
+    let (src,dst)=(&args[0],&args[1]);
+    let result=if moving{fs::rename(src,dst)}else{fs::copy(src,dst).map(|_|())};
+    if let Err(e)=result{err(format!("{}: {src} -> {dst}: {e}",if moving{"mv"}else{"cp"}));}
+}
+fn cmd_rm(args:&[String]) {
+    let paths:Vec<_>=args.iter().filter(|a|!a.starts_with('-')).collect();
+    if paths.is_empty(){usage("rm FILE... (directories are not removed; use rmdir)");return;}
+    for p in paths{if let Err(e)=fs::remove_file(p){err(format!("rm: {p}: {e}"));}}
+}
+fn cmd_rmdir(args:&[String]) {if args.is_empty(){usage("rmdir DIRECTORY...");return;}for p in args{if let Err(e)=fs::remove_dir(p){err(format!("rmdir: {p}: {e}"));}}}
+fn cmd_tree(args:&[String]) {
+    let root=args.first().map(String::as_str).unwrap_or(".");
+    fn walk(path:&Path,prefix:&str,depth:usize){if depth>8{return;}let Ok(entries)=fs::read_dir(path)else{return;};let mut items:Vec<_>=entries.filter_map(Result::ok).collect();items.sort_by_key(|e|e.file_name());for(i,e)in items.iter().enumerate(){let last=i+1==items.len();println!("{prefix}{}{}",if last{"└── "}else{"├── "},e.file_name().to_string_lossy());if e.file_type().is_ok_and(|t|t.is_dir()){walk(&e.path(),&format!("{prefix}{}",&if last{"    "}else{"│   "}),depth+1);}}}
+    println!("{root}");walk(Path::new(root),"",0);
+}
+fn cmd_stat(args:&[String]) {if args.is_empty(){usage("stat FILE...");return;}for p in args{match fs::symlink_metadata(p){Ok(m)=>println!("  File: {p}\n  Type: {}\n  Size: {} bytes\n  Directory: {}\n  Readonly: {}\n",if m.is_dir(){"directory"}else if m.is_file(){"regular file"}else{"other"},m.len(),m.is_dir(),m.permissions().readonly()),Err(e)=>err(format!("stat: {p}: {e}"))}}}
+fn cmd_basename_dirname(args:&[String],base:bool){if args.is_empty(){usage(if base{"basename PATH [SUFFIX]"}else{"dirname PATH"});return;}let path=Path::new(&args[0]);if base{let mut name=path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned();if let Some(suffix)=args.get(1){if !suffix.is_empty()&&name.ends_with(suffix){name.truncate(name.len()-suffix.len());}}println!("{name}");}else{println!("{}",path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new(".")).display());}}
+fn cmd_realpath(args:&[String]){if args.is_empty(){usage("realpath PATH...");return;}for p in args{match fs::canonicalize(p){Ok(path)=>println!("{}",path.display()),Err(e)=>err(format!("realpath: {p}: {e}"))}}}
+fn cmd_readlink(args:&[String]){if args.len()!=1{usage("readlink PATH");return;}match fs::read_link(&args[0]){Ok(p)=>println!("{}",p.display()),Err(e)=>err(format!("readlink: {}: {e}",args[0]))}}
+fn cmd_which(args:&[String]){if args.is_empty(){usage("which COMMAND...");return;}for name in args{if let Some(path)=find_executable(name){println!("{}",path.display());}else{err(format!("{name}: not found"));}}}
+fn find_executable(name:&str)->Option<PathBuf>{let p=Path::new(name);if p.components().count()>1{return p.is_file().then(||p.to_path_buf());}for dir in env::split_paths(&env::var_os("PATH")?){let candidate=dir.join(name);if candidate.is_file(){return Some(candidate);}}None}
+fn cmd_hostname(){if let Ok(v)=env::var("HOSTNAME"){println!("{v}");}else if let Ok(s)=fs::read_to_string("/etc/hostname"){print!("{s}");}else{println!("unknown");}}
+fn cmd_uname(args:&[String]){let all=args.iter().any(|a|a=="-a"||a=="--all");let sys=env::consts::OS;let arch=env::consts::ARCH;let host=env::var("HOSTNAME").unwrap_or_else(|_|"unknown".into());if all{println!("{sys} {host} {} {arch}",env::consts::FAMILY);}else if args.iter().any(|a|a=="-m"){println!("{arch}");}else if args.iter().any(|a|a=="-n"){println!("{host}");}else if args.iter().any(|a|a=="-o"){println!("{sys}");}else{println!("{sys}");}}
+fn cmd_id(){let user=env::var("USER").unwrap_or_else(|_|"unknown".into());#[cfg(unix)]{println!("uid={}({user}) gid={}({user})",unsafe{libc_uid()},unsafe{libc_gid()});}#[cfg(not(unix))]{println!("user={user}");}}
+#[cfg(unix)] unsafe fn libc_uid()->u32{extern "C"{fn getuid()->u32;}getuid()}
+#[cfg(unix)] unsafe fn libc_gid()->u32{extern "C"{fn getgid()->u32;}getgid()}
+fn cmd_printenv(args:&[String]){if args.is_empty(){let mut vars:Vec<_>=env::vars().collect();vars.sort();for(k,v)in vars{println!("{k}={v}");}}else{for key in args{if let Ok(v)=env::var(key){println!("{v}");}}}}
+fn cmd_printf(args:&[String]){if args.is_empty(){return;}let mut format=args[0].as_str();let mut rest=args[1..].iter();while let Some(pos)=format.find('%'){print!("{}", &format[..pos]);let after=&format[pos+1..];if after.is_empty(){break;}let spec=after.chars().next().unwrap();match spec{'s'=>print!("{}",rest.next().map(String::as_str).unwrap_or("")),'d'|'i'=>print!("{}",rest.next().and_then(|v|v.parse::<i64>().ok()).unwrap_or(0)),'%' =>print!("%"),'n'=>println!(),_=>{print!("%{spec}");}}format=&after[spec.len_utf8()..];}print!("{format}");let _=io::stdout().flush();}
+fn cmd_history(args:&[String]){let Ok(entries)=history().lock()else{return;};let count=args.first().and_then(|v|v.parse::<usize>().ok()).unwrap_or(entries.len());let start=entries.len().saturating_sub(count);for(i,line)in entries.iter().skip(start).enumerate(){println!("{:>5}  {line}",start+i+1);}}
+fn cmd_alias(args:&[String]){let Ok(mut table)=aliases().lock()else{return;};if args.is_empty(){for(k,v)in table.iter(){println!("alias {k}='{v}'");}return;}for arg in args{if let Some((name,value))=arg.split_once('='){if !name.is_empty(){table.insert(name.to_owned(),value.to_owned());}}else if let Some(v)=table.get(arg){println!("alias {arg}='{v}'");}else{err(format!("alias: {arg}: not found"));}}}
+fn cmd_unalias(args:&[String]){if args.is_empty(){usage("unalias NAME...");return;}if let Ok(mut table)=aliases().lock(){for name in args{if table.remove(name).is_none(){err(format!("unalias: {name}: not found"));}}}}
+fn cmd_pushd(args:&[String]){let dest=args.first().map(String::as_str).unwrap_or_else(||"-");let current=match env::current_dir(){Ok(p)=>p,Err(e)=>{err(e);return;}};let target=if dest=="-"{dirs().lock().ok().and_then(|mut s|s.pop())}else{Some(PathBuf::from(dest))};let Some(target)=target else{err("pushd: directory stack empty");return;};if let Err(e)=env::set_current_dir(&target){err(format!("pushd: {}: {e}",target.display()));return;}if let Ok(mut s)=dirs().lock(){s.push(current);}println!("{}",env::current_dir().unwrap_or_default().display());}
+fn cmd_popd(){let Some(target)=dirs().lock().ok().and_then(|mut s|s.pop())else{err("popd: directory stack empty");return;};if let Err(e)=env::set_current_dir(&target){err(format!("popd: {}: {e}",target.display()));}}
+fn cmd_dirs(){println!("{}",env::current_dir().unwrap_or_default().display());if let Ok(s)=dirs().lock(){for p in s.iter().rev(){println!("{}",p.display());}}}
+fn cmd_grep(args:&[String]){if args.is_empty(){usage("grep [-i] [-n] PATTERN [FILE...]");return;}let mut insensitive=false;let mut numbers=false;let mut rest=Vec::new();for a in args{match a.as_str(){"-i"=>insensitive=true,"-n"=>numbers=true,_=>rest.push(a)}}if rest.is_empty(){usage("grep [-i] [-n] PATTERN [FILE...]");return;}let pattern=rest[0];let files=&rest[1..];let data=if files.is_empty(){let mut s=String::new();if io::stdin().read_to_string(&mut s).is_err(){return;}vec![("-".to_owned(),s)]}else{let mut v=Vec::new();for p in files{match fs::read_to_string(p){Ok(s)=>v.push(((*p).clone(),s)),Err(e)=>err(format!("grep: {p}: {e}"))}}v};for(file,text)in data{for(i,line)in text.lines().enumerate(){let hay=if insensitive{line.to_lowercase()}else{line.to_owned()};let needle=if insensitive{pattern.to_lowercase()}else{pattern.to_string()};if hay.contains(&needle){if files.len()>1{print!("{file}:");}if numbers{print!("{}:",i+1);}println!("{line}");}}}}
+fn cmd_sort(args:&[String]){let path=args.first();match input_lines(path){Ok(mut lines)=>{lines.sort();for l in lines{println!("{l}");}},Err(e)=>err(e)}}
+fn cmd_uniq(args:&[String]){let path=args.first();match input_lines(path){Ok(lines)=>{let mut last:Option<String>=None;for line in lines{if last.as_ref()!=Some(&line){println!("{line}");}last=Some(line);}},Err(e)=>err(e)}}
+fn cmd_cut(args:&[String]){if args.len()<2||args[0]!="-d"{usage("cut -d DELIMITER -f FIELD [FILE]");return;}let delimiter=args[1].chars().next().unwrap_or(':');let Some(pos)=args.iter().position(|a|a=="-f")else{usage("cut -d DELIMITER -f FIELD [FILE]");return;};let field=args.get(pos+1).and_then(|s|s.parse::<usize>().ok()).unwrap_or(1).saturating_sub(1);let path=args.get(pos+2);match input_lines(path){Ok(lines)=>for l in lines{println!("{}",l.split(delimiter).nth(field).unwrap_or(""));},Err(e)=>err(e)}}
+fn cmd_seq(args:&[String]){if args.is_empty()||args.len()>3{usage("seq [FIRST [INCREMENT]] LAST");return;}let parsed:Vec<f64>=args.iter().filter_map(|s|s.parse().ok()).collect();if parsed.len()!=args.len(){err("seq: invalid number");return;}let(start,step,end)=match parsed.as_slice(){[end]=>(1.0,1.0,*end),[start,end]=>(*start,1.0,*end),[start,step,end]=>(*start,*step,*end),_=>return};if step==0.0{err("seq: increment cannot be zero");return;}let mut value=start;let mut count=0;while if step>0.0{value<=end}else{value>=end}{println!("{}",value);value+=step;count+=1;if count>=100_000{err("seq: output limit reached");break;}}}
+fn cmd_sleep(args:&[String]){if args.len()!=1{usage("sleep SECONDS");return;}match args[0].parse::<f64>(){Ok(n)if n>=0.0&&n.is_finite()&&n<=86400.0=>thread::sleep(Duration::from_secs_f64(n)),_=>err("sleep: expected seconds between 0 and 86400")}}
+fn cmd_test(args:&[String],bracket:bool){let args=if bracket&&args.last().is_some_and(|s|s=="]"){&args[..args.len()-1]}else{args};let result=match args{[v]=>!v.is_empty(),[op,v]if op=="-e"||op=="-f"||op=="-d"=>{let p=Path::new(v);if op=="-e"{p.exists()}else if op=="-f"{p.is_file()}else{p.is_dir()}},[a,op,b]if op=="="{a==b},[a,op,b]if op=="!="=>{a!=b},[a,op,b]if op=="-eq"=>a.parse::<i64>().ok()==b.parse::<i64>().ok(),_=>false};if !result{eprintln!("vysh: test: condition is false");}}
+fn cmd_mktemp(args:&[String]){let template=args.first().map(String::as_str).unwrap_or("vysh.XXXXXX");let Some(parent)=Path::new(template).parent().filter(|p|!p.as_os_str().is_empty())else{err("mktemp: invalid template");return;};let name=Path::new(template).file_name().unwrap_or_default().to_string_lossy();for n in 0..1000{let candidate=parent.join(name.replace("XXXXXX",&format!("{:06}",std::process::id().wrapping_add(n))));match OpenOptions::new().write(true).create_new(true).open(&candidate){Ok(_)=>{println!("{}",candidate.display());return;},Err(e)if e.kind()==io::ErrorKind::AlreadyExists=>continue,Err(e)=>{err(e);return;}}}err("mktemp: could not allocate unique file")}
+fn cmd_command(args:&[String]){if args.len()==2&&args[0]=="-v"{if find_executable(&args[1]).is_some(){println!("{} is external",args[1]);}else{err(format!("{}: not found",args[1]));}}else if let Some(name)=args.first(){err(format!("command: use '{name}' directly; command -v is supported"));}else{usage("command -v NAME");}}
+
+#[cfg(test)]
+mod tests {
+ use super::*;
+ #[test] fn identifies_common_builtins(){for name in ["ls","cat","mkdir","grep","history","pushd","printf","seq"]{assert!(is_builtin(name),"{name}");}}
+ #[test] fn basename_suffix(){assert_eq!(Path::new("/tmp/file.txt").file_name().unwrap(),"file.txt");}
+ #[test] fn history_deduplicates_adjacent_lines(){record_history("vysh-history-test");record_history("vysh-history-test");let h=history().lock().unwrap();assert!(h.iter().filter(|v|*v=="vysh-history-test").count()<=1);}
+}
