@@ -52,6 +52,8 @@ case "$ARCH" in
   *) echo "Unsupported CPU architecture: $ARCH (supported: x86_64, aarch64)." >&2; exit 1 ;;
 esac
 
+if [ -n "${TERMUX_VERSION:-}" ]; then SOURCE_MODE=1; fi
+
 DISTRO_ID=""
 if [ -r /etc/os-release ]; then
   . /etc/os-release
