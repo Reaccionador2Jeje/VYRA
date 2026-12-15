@@ -1,3 +1,5 @@
+macro_rules! outln { ($($arg:tt)*) => {{ renderer::output(&format!($($arg)*)); }}; }
+
 mod ansi;
 mod canvas;
 mod commands;
@@ -29,7 +31,7 @@ fn main() {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--version" | "-V" => {
-                println!("vysh {VERSION}");
+                outln!("vysh {VERSION}");
                 return;
             }
             "--help" | "-h" => {
@@ -204,7 +206,6 @@ fn run_builtin(words: &[String]) -> bool {
         "read" => read_variable(&words[1..]),
         "update" => update_vysh(&words[1..]),
         "tui" => match tui::launch() { Ok(()) => {}, Err(error) => renderer::error(&format!("tui: {error}")) },
-        "draw" => match tui::drawing() { Ok(()) => {}, Err(error) => renderer::error(&format!("draw: {error}")) },
         _ => return false,
     }
     true
@@ -237,7 +238,6 @@ fn is_builtin(name: &str) -> bool {
             | "logout"
             | "update"
             | "tui"
-            | "draw"
     )
 }
 
