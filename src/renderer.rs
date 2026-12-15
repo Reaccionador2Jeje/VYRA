@@ -44,6 +44,23 @@ pub fn prompt<W: Write>(out: &mut W, cwd: &Path) {
     );
 }
 
+
+/// Render one line of shell-owned output using VYSH's terminal visual language.
+/// Data-producing commands deliberately bypass this helper to preserve their bytes.
+pub fn output(message: &str) {
+    for (index, line) in message.lines().enumerate() {
+        let marker = if index == 0 { "◆" } else { "│" };
+        println!("  {} {}", ansi::rgb(marker, 100, 210, 255), ansi::rgb(line, 220, 225, 240));
+    }
+    if message.is_empty() {
+        println!("  {}", ansi::rgb("◇", 100, 210, 255));
+    }
+}
+
+pub fn section(title: &str) {
+    println!("{} {}", ansi::rgb("╭─", 170, 130, 255), ansi::bold(&ansi::rgb(title, 150, 210, 255)));
+}
+
 pub fn help() {
     println!("{}", ansi::bold("VYSH — command reference"));
     println!("  {}  show this help", ansi::rgb("help", 120, 210, 255));
@@ -56,7 +73,6 @@ pub fn help() {
     println!("  {}  render the built-in VAF artwork", ansi::rgb("art", 120, 210, 255));
     println!("  {}  render a VAF document", ansi::rgb("vaf FILE", 120, 210, 255));
     println!("  {}  open the full-screen workspace", ansi::rgb("tui", 120, 210, 255));
-    println!("  {}  open the full-screen drawing studio", ansi::rgb("draw", 120, 210, 255));
     println!("  {}  identify a built-in or external command", ansi::rgb("type COMMAND...", 120, 210, 255));
     println!("  {}  set a persistent environment variable", ansi::rgb("set NAME VALUE", 120, 210, 255));
     println!("  {}  remove environment variables", ansi::rgb("unset NAME...", 120, 210, 255));
