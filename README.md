@@ -48,6 +48,41 @@ Or inspect the script first:
     curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh -o uninstall-vysh.sh
     sh uninstall-vysh.sh
 
+## Use VYSH as your login shell (experimental)
+
+VYSH is experimental. Keep Bash, Zsh, or another working shell installed so you can switch back at any time.
+
+On Linux, login shells must be listed in `/etc/shells`. After installing VYSH to the default prefix, download and run the small registration helper with administrator privileges:
+
+    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/register-shell.sh -o register-vysh.sh
+    sudo sh register-vysh.sh "$HOME/.local/bin/vysh"
+
+Then, as your normal user, set VYSH as the login shell:
+
+    chsh -s "$HOME/.local/bin/vysh"
+
+Log out and log back in for the change to apply. Alternatively, inside VYSH run:
+
+    default-shell vysh
+
+Switch back to Bash or Zsh at any time:
+
+    chsh -s /bin/bash
+    chsh -s /bin/zsh
+
+Use the actual path printed by `command -v bash` or `command -v zsh` if it differs on your distribution. You can also inspect registered shells with `vysh`'s `shells` command.
+
+For a temporary shell switch without changing your login setting:
+
+    switch-shell bash
+    switch-shell zsh
+
+Type `exit` in the temporary shell to return to VYSH. From a desktop or recovery terminal, you can always start another installed shell directly (for example, `bash`) and reset the login shell with `chsh`.
+
+**Termux note:** Android/Termux does not provide the standard Linux login-shell and `chsh` workflow, so VYSH can be launched from Termux but cannot be registered as the Android account's system login shell.
+
+VYSH also supports `vysh -c "COMMAND"` for programs that invoke a shell to run a single command. Full POSIX shell compatibility is not implemented yet.
+
 ## Build and run
 
 Requires stable Rust.
