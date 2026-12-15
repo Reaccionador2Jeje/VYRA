@@ -1,0 +1,79 @@
+use crate::ansi;
+use std::io::Write;
+use std::path::Path;
+
+pub fn welcome(version: &str) {
+    let art = [
+        "██╗   ██╗██╗   ██╗███████╗██╗  ██╗",
+        "██║   ██║╚██╗ ██╔╝██╔════╝██║  ██║",
+        "██║   ██║ ╚████╔╝ ███████╗███████║",
+        "╚██╗ ██╔╝  ╚██╔╝  ╚════██║██╔══██║",
+        " ╚████╔╝   ██║   ███████║██║  ██║",
+        "  ╚═══╝    ╚═╝   ╚══════╝╚═╝  ╚═╝",
+    ];
+
+    println!();
+    for (index, line) in art.iter().enumerate() {
+        let color = match index % 3 {
+            0 => (80, 210, 255),
+            1 => (150, 120, 255),
+            _ => (255, 105, 190),
+        };
+        println!("  {}", ansi::rgb(line, color.0, color.1, color.2));
+    }
+    println!();
+    println!("  {}", ansi::bold(&ansi::rgb("THE ART OF COMMAND", 235, 220, 255)));
+    println!("  {}", ansi::dim(&format!("VYSH {version}  •  independent shell by AtDev")));
+    println!("  {}", ansi::dim("Type 'help' to explore. Type 'exit' to leave."));
+    println!();
+}
+
+pub fn prompt<W: Write>(out: &mut W, cwd: &Path) {
+    let path = cwd.to_string_lossy();
+    let home = std::env::var("HOME").unwrap_or_default();
+    let shown = if !home.is_empty() && path.starts_with(&home) {
+        format!("~{}", &path[home.len()..])
+    } else {
+        path.into_owned()
+    };
+    let _ = write!(
+        out,
+        "{} {} ",
+        ansi::rgb("◆", 255, 105, 190),
+        ansi::rgb(&shown, 100, 210, 255)
+    );
+}
+
+pub fn help() {
+    println!("{}", ansi::bold("VYSH — command reference"));
+    println!("  {}  show this help", ansi::rgb("help", 120, 210, 255));
+    println!("  {}  print working directory", ansi::rgb("pwd", 120, 210, 255));
+    println!("  {}  change directory", ansi::rgb("cd [path]", 120, 210, 255));
+    println!("  {}  print text", ansi::rgb("echo [text...]", 120, 210, 255));
+    println!("  {}  clear the terminal", ansi::rgb("clear", 120, 210, 255));
+    println!("  {}  show version", ansi::rgb("version", 120, 210, 255));
+    println!("  {}  leave VYSH", ansi::rgb("exit", 120, 210, 255));
+    println!();
+    println!("{}", ansi::dim("Other commands are searched through the system PATH and executed as external programs."));
+    println!("{}", ansi::dim("Pipelines, redirects, scripting, completions and plugins are planned for later milestones."));
+}
+
+pub fn error(message: &str) {
+    eprintln!("{} {}", ansi::rgb("✖", 255, 90, 120), message);
+}
+
+pub fn info(message: &str) {
+    println!("{} {}", ansi::rgb("◆", 100, 210, 255), message);
+}
+
+pub fn status(code: i32) {
+    eprintln!("{} {}", ansi::dim("process exited with status"), ansi::rgb(&code.to_string(), 255, 180, 90));
+}
+
+pub fn goodbye() {
+    println!("{}", ansi::rgb("✦  Until next time. Keep creating.", 190, 150, 255));
+}
+
+pub fn clear() {
+    ansi::clear_screen();
+}
