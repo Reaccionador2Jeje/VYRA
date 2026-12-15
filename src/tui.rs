@@ -6,7 +6,7 @@ use crossterm::{
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::io::{self, stdout, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 struct Screen;
 impl Screen {
@@ -84,8 +84,26 @@ where
         if command == "exit" || command == "quit" { return Ok(()); }
         history.push(command.clone());
         history_index = history.len();
-        println!("\n  {} {}", crate::ansi::rgb("╭─", 100, 210, 255), crate::ansi::rgb(&command, 235, 220, 255));
+        println!("\n  {} {}", crate::ansi::rgb("╭─ RUN", 100, 210, 255), crate::ansi::rgb(&command, 235, 220, 255));
+        let started = Instant::now();
         execute_command(&command);
+        let elapsed = started.elapsed();
+        let status = std::env::var("VYSH_STATUS")
+            .ok()
+            .and_then(|value| value.parse::<i32>().ok())
+            .unwrap_or(0);
+        let (symbol, label, color) = if status == 0 {
+            ("✓", "completed", (115, 205, 175))
+        } else {
+            ("!", "exit status", (255, 165, 115))
+        };
+        println!(
+            "  {} {} · {} · {:.2?}",
+            crate::ansi::rgb("╰─", 100, 210, 255),
+            crate::ansi::rgb(&format!("{symbol} {label}"), color.0, color.1, color.2),
+            crate::ansi::rgb(&status.to_string(), 235, 220, 255),
+            elapsed
+        );
         println!();
     }
 }
