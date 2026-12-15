@@ -126,9 +126,36 @@ fn run_line(line: &str) {
     }
 
     commands::record_history(line);
-    let mut words = match parser::tokenize(line) {
+    let parts = match parser::split_control(line) {
+        Ok(parts) => parts,
+        Err(message) => {
+            env::set_var("VYSH_STATUS", "2");
+            renderer::error(&message);
+            return;
+        }
+    };
+
+    for part in parts {
+        let previous_status = env::var("VYSH_STATUS")
+            .ok()
+            .and_then(|value| value.parse::<i32>().ok())
+            .unwrap_or(0);
+        let should_run = match part.gate {
+            parser::Gate::Always => true,
+            parser::Gate::OnSuccess => previous_status == 0,
+            parser::Gate::OnFailure => previous_status != 0,
+        };
+        if should_run {
+            run_simple_command(&part.source);
+        }
+    }
+}
+
+fn run_simple_command(source: &str) {
+    let mut words = match parser::tokenize(source) {
         Ok(words) => words,
         Err(message) => {
+            env::set_var("VYSH_STATUS", "2");
             renderer::error(&message);
             return;
         }
@@ -138,10 +165,11 @@ fn run_line(line: &str) {
     }
     commands::expand_alias(&mut words);
 
-    if !run_builtin(&words) {
-        run_external(&words);
-    } else if !matches!(words[0].as_str(), "true" | "false" | "test" | "[") {
+    if commands::is_builtin(&words[0]) || is_builtin(&words[0]) {
         env::set_var("VYSH_STATUS", "0");
+        let _ = run_builtin(&words);
+    } else {
+        run_external(&words);
     }
 }
 
