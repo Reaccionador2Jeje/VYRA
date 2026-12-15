@@ -15,6 +15,34 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
+## Install VYSH Alpha
+
+VYSH can be installed from the GitHub source archive. The installer builds the executable locally with Cargo and installs it to `~/.local/bin` by default. It does not require root privileges.
+
+Download first so you can inspect the script before running it:
+
+    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
+    less install-vysh.sh
+    sh install-vysh.sh
+
+Quick install (runs the published Alpha installer directly):
+
+    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
+
+Custom prefix:
+
+    sh install-vysh.sh --prefix "$HOME/.local"
+
+Termux requires Rust and the native build tools first:
+
+    pkg install rust git clang
+
+The installer supports Linux, including Termux. It requires `curl` or `wget`, `tar`, `rustc`, and `cargo`. It does not install system dependencies automatically.
+
+Uninstall from a VYRA source checkout:
+
+    sh uninstall.sh
+
 ## Build and run
 
 Requires stable Rust.
