@@ -128,10 +128,19 @@ else
   BASE_URL="https://github.com/$REPO/releases/latest/download"
   echo "Downloading prebuilt VYSH for Linux/$ASSET_ARCH..."
   if ! curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET" -o "$TMP_DIR/$ASSET"; then
-    echo "No published VYSH binary release for Linux/$ASSET_ARCH was found." >&2
-    echo "The prebuilt installer will work after the first tagged binary release." >&2
-    echo "For now, install Rust/Cargo and run: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- --source" >&2
-    exit 1
+    echo "No published VYSH binary release for Linux/$ASSET_ARCH was found."
+    echo "Falling back to a source build; Rust will be installed automatically if needed."
+    if ! command -v cargo >/dev/null 2>&1; then
+      install_rust
+    fi
+    command -v rustc >/dev/null 2>&1 || { echo "rustc is missing although Cargo is present." >&2; exit 1; }
+    ARCHIVE="$TMP_DIR/source.tar.gz"
+    curl -fL --retry 2 --connect-timeout 15 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" -o "$ARCHIVE"
+    mkdir "$TMP_DIR/source"
+    tar -xzf "$ARCHIVE" -C "$TMP_DIR/source" --strip-components=1
+    (cd "$TMP_DIR/source" && cargo build --release)
+    BINARY="$TMP_DIR/source/target/release/vysh"
+    SOURCE_MODE=1
   fi
   if ! curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET.sha256" -o "$TMP_DIR/$ASSET.sha256"; then
     echo "The release checksum is missing; refusing to install an unverified binary." >&2
