@@ -494,8 +494,8 @@ fn run_external(words: &[String]) {
             }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            renderer::error(&format!("command not found: {}", words[0]));
+            env::set_var("VYSH_STATUS", "127");\n            renderer::error(&format!("command not found: {}", words[0]));
         }
-        Err(error) => renderer::error(&format!("could not execute {}: {error}", words[0])),
+        Err(error) => { env::set_var("VYSH_STATUS", "126"); renderer::error(&format!("could not execute {}: {error}", words[0])); },
     }
 }
