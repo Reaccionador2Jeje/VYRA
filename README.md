@@ -30,9 +30,9 @@ VYSH is a command shell first. Built-in informational output is rendered with a 
 
 ## Install VYSH Alpha
 
-VYSH can be installed from the GitHub source archive. The installer builds the executable locally with Cargo and installs it to `~/.local/bin` by default. It does not require root privileges.
+VYSH can be installed from the GitHub source archive on Zorin OS 18 and other supported Linux distributions, as well as Termux. The installer detects the Linux distribution and CPU architecture, checks required tools and the writable install directory, builds locally with Cargo, and installs to `~/.local/bin` by default on Linux. It does not require root privileges.
 
-Download first so you can inspect the script before running it:
+### Zorin OS 18 / Ubuntu / Debian\n\nInstall the build prerequisites first:\n\n    sudo apt update\n    sudo apt install build-essential curl ca-certificates rustc cargo\n\nIf the distribution's Rust package is too old for the current source, install the current stable toolchain with rustup. Then install VYSH:\n\n    curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh\n    sh install-vysh.sh\n\nThe installer prints the detected distribution, CPU architecture, Rust/Cargo versions, and final install path. It never runs the build or installation with sudo.\n\nDownload first so you can inspect the script before running it:
 
     curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh -o install-vysh.sh
     less install-vysh.sh
@@ -50,7 +50,7 @@ Termux requires Rust and the native build tools first:
 
     pkg install rust git clang
 
-The installer supports Linux, including Termux. It requires `curl` or `wget`, `tar`, `rustc`, and `cargo`. It does not install system dependencies automatically.
+The installer supports Linux, including Zorin OS 18, and Termux. It requires `curl` or `wget`, `tar`, `mktemp`, standard file utilities, `rustc`, and `cargo`. On Linux it detects the distribution from `/etc/os-release`. It does not install system dependencies automatically. The uninstall script also detects the Termux prefix automatically.
 
 Uninstall:
 
