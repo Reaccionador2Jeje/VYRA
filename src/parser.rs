@@ -246,3 +246,46 @@ fn push_part(parts: &mut Vec<CommandPart>, current: &mut String, gate: Gate) -> 
     Ok(())
 }
 
+
+
+#[cfg(test)]
+mod control_tests {
+    use super::{split_control, Gate};
+
+    #[test]
+    fn splits_sequential_commands() {
+        let parts = split_control("echo one; echo two").unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].source, "echo one");
+        assert_eq!(parts[0].gate, Gate::Always);
+        assert_eq!(parts[1].source, "echo two");
+        assert_eq!(parts[1].gate, Gate::Always);
+    }
+
+    #[test]
+    fn parses_success_and_failure_gates() {
+        let parts = split_control("build && deploy || recover").unwrap();
+        assert_eq!(parts.iter().map(|part| part.gate).collect::<Vec<_>>(),
+            vec![Gate::Always, Gate::OnSuccess, Gate::OnFailure]);
+    }
+
+    #[test]
+    fn keeps_operators_inside_quotes() {
+        let parts = split_control("echo 'a && b; c'").unwrap();
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].source, "echo 'a && b; c'");
+    }
+
+    #[test]
+    fn rejects_missing_command_after_operator() {
+        assert!(split_control("echo ready &&").is_err());
+        assert!(split_control("; echo ready").is_err());
+    }
+
+    #[test]
+    fn keeps_escaped_semicolon_inside_argument() {
+        let parts = split_control(r"echo first\\;second; echo done").unwrap();
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].source, r"echo first\\;second");
+    }
+}
