@@ -6,6 +6,7 @@ REPO="Reaccionador2Jeje/VYRA"
 BRANCH="main"
 PREFIX="${PREFIX:-$HOME/.local}"
 SOURCE_MODE=0
+ALLOW_RUST_INSTALL=1
 TMP_DIR=""
 
 usage() {
@@ -14,15 +15,17 @@ VYSH installer
 
 Usage:
   curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh
-  install.sh [--prefix PATH] [--source] [--branch BRANCH] [--help]
+  install.sh [--prefix PATH] [--source] [--branch BRANCH] [--no-rust] [--help]
 
 Options:
   --prefix PATH   Install into PATH (default: ~/.local; Termux: $PREFIX)
   --source        Build from source instead of downloading a prebuilt binary
+  --no-rust       Do not install Rust automatically when Cargo is missing
   --branch NAME   Source branch to build (default: main)
   --help          Show this help
 
 The prebuilt binary path requires no Rust or Cargo.
+When a source build is needed, the installer can bootstrap Rust automatically.
 EOF
 }
 
@@ -31,6 +34,7 @@ while [ "$#" -gt 0 ]; do
     --prefix) [ "$#" -ge 2 ] || { echo "Missing --prefix value" >&2; exit 2; }; PREFIX=$2; shift 2 ;;
     --branch) [ "$#" -ge 2 ] || { echo "Missing --branch value" >&2; exit 2; }; BRANCH=$2; shift 2 ;;
     --source) SOURCE_MODE=1; shift ;;
+    --no-rust) ALLOW_RUST_INSTALL=0; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -75,19 +79,44 @@ trap cleanup EXIT HUP INT TERM
 mkdir -p "$PREFIX/bin"
 [ -w "$PREFIX/bin" ] || { echo "Install directory is not writable: $PREFIX/bin" >&2; exit 1; }
 
-if [ "$SOURCE_MODE" -eq 1 ]; then
-  echo "Installing VYSH from source (Rust/Cargo required)..."
-  command -v cargo >/dev/null 2>&1 || {
-    echo "This platform needs a source build, but Cargo is missing." >&2
-    if [ -n "${TERMUX_VERSION:-}" ]; then
-      echo "Termux: pkg install rust clang" >&2
-    elif [ "$DISTRO_ID" = "alpine" ]; then
-      echo "Alpine: apk add build-base rust cargo" >&2
-    else
-      echo "Install Rust and Cargo from your distribution or https://rustup.rs" >&2
-    fi
+install_rust() {
+  if [ "$ALLOW_RUST_INSTALL" -ne 1 ]; then
+    echo "Rust/Cargo is required for this platform, but automatic installation was disabled (--no-rust)." >&2
+    echo "Install Rust using your distribution, then rerun this installer." >&2
     exit 1
-  }
+  fi
+
+  echo "Cargo is missing; preparing the Rust stable toolchain..."
+  if [ -n "${TERMUX_VERSION:-}" ]; then
+    command -v pkg >/dev/null 2>&1 || { echo "Termux pkg command was not found." >&2; exit 1; }
+    pkg install -y rust clang
+    export PATH="$PREFIX/bin:$PATH"
+  else
+    if command -v rustup >/dev/null 2>&1; then
+      rustup toolchain install stable --profile minimal
+      rustup default stable
+    else
+      echo "Installing the official Rust toolchain with rustup (user-local; no sudo)..."
+      curl -fL --retry 2 --connect-timeout 15 https://sh.rustup.rs -o "$TMP_DIR/rustup-init.sh"
+      sh "$TMP_DIR/rustup-init.sh" -y --profile minimal --default-toolchain stable --no-modify-path
+    fi
+    export PATH="$HOME/.cargo/bin:$PATH"
+  fi
+
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "Rust installation finished, but Cargo is still unavailable in PATH." >&2
+    echo "Open a new terminal or add the Rust toolchain directory to PATH, then retry." >&2
+    exit 1
+  fi
+  echo "Rust toolchain ready: $(rustc --version)"
+}
+
+if [ "$SOURCE_MODE" -eq 1 ]; then
+  echo "Installing VYSH from source..."
+  if ! command -v cargo >/dev/null 2>&1; then
+    install_rust
+  fi
+  command -v rustc >/dev/null 2>&1 || { echo "rustc is missing although Cargo is present." >&2; exit 1; }
   ARCHIVE="$TMP_DIR/source.tar.gz"
   curl -fL --retry 2 --connect-timeout 15 "https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH" -o "$ARCHIVE"
   mkdir "$TMP_DIR/source"
