@@ -13,3 +13,23 @@ crossterm = "0.28.1"
 lto = true
 codegen-units = 1
 strip = true
+
+# Debian package metadata used by cargo-deb.
+[package.metadata.deb]
+maintainer = "AtDev"
+copyright = "2026, AtDev"
+license-file = ["LICENSE", "0"]
+extended-description = """VYSH is an independent command shell with a terminal-first visual language."""
+depends = "$auto"
+assets = [
+    ["target/release/vysh", "usr/bin/", "755"],
+    ["README.md", "usr/share/doc/vysh/README.md", "644"],
+]
+
+# RPM package metadata used by cargo-generate-rpm.
+[package.metadata.generate-rpm]
+assets = [
+    { source = "target/release/vysh", dest = "/usr/bin/vysh", mode = "755" },
+    { source = "LICENSE", dest = "/usr/share/licenses/vysh/LICENSE", mode = "644" },
+    { source = "README.md", dest = "/usr/share/doc/vysh/README.md", mode = "644" },
+]
