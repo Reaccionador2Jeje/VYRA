@@ -4,6 +4,10 @@
 
 VYSH (the `vysh` executable) is an independent command shell, not a theme or wrapper for Bash, Zsh, or Fish. Its terminal renderer is a first-class part of the shell: colorful ASCII/Unicode compositions, expressive prompts, framed command output, terminal graphs, and a keyboard-driven command atlas. VYSH is a shell, not a desktop environment or a painting application.
 
+## Terminal visual language
+
+VYSH is a command shell first. Built-in informational output is rendered with a consistent ASCII/Unicode glyph vocabulary and TrueColor accents. Commands that intentionally emit file contents or transformed text (`cat`, `head`, `tail`, `grep`, `sort`, `uniq`, `cut`, `printf`, and `seq`) keep their data output intact for scripts and future pipelines. The optional `tui` command opens the keyboard-driven Command Atlas; there is no painting workspace or desktop UI.
+
 ## Implemented
 
 - Rust interactive read/evaluate loop.
