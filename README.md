@@ -52,7 +52,7 @@ Or inspect the script first:
     curl -fL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh -o uninstall-vysh.sh
     sh uninstall-vysh.sh
 
-## Use VYSH as your login shell (experimental)
+## Update VYSH\n\nInside VYSH, update the installed Alpha build directly:\n\n    update\n    update --check\n    update --channel alpha\n\n`update` downloads the current installer from the official VYRA repository and rebuilds VYSH with Cargo, preserving the directory in which the current executable is installed. On Linux this normally means `~/.local/bin`; on Termux it uses `$PREFIX/bin`. Install Rust/Cargo and `curl` or `wget` beforehand. Start a new VYSH session after updating. The `--check` option reports the installed version and tracking channel; because development commits can share the same Cargo version, it does not claim to detect every source-code commit. The Stable channel is not available yet.\n\nYou can also run the installer manually from either Linux or Termux:\n\n    curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh | sh\n\n## Use VYSH as your login shell (experimental)
 
 VYSH is experimental. Keep Bash, Zsh, or another working shell installed so you can switch back at any time.
 
