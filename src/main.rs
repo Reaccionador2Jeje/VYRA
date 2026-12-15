@@ -1,4 +1,4 @@
-macro_rules! outln { ($($arg:tt)*) => {{ renderer::output(&format!($($arg)*)); }}; }
+macro_rules! outln { () => {{ renderer::output(""); }}; ($($arg:tt)+) => {{ renderer::output(&format!($($arg)+)); }}; }
 
 mod ansi;
 mod canvas;
