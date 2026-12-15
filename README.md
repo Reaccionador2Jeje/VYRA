@@ -15,7 +15,7 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - External program execution through the operating system.
 - Shell startup flags: `-i`, `-l` / `--login`, `-c`, `--help`, and `--version`.
 - `type COMMAND...` and `which COMMAND...` to identify built-ins and executables found through `PATH`.
-- Environment expansion: `$NAME` and `${NAME}` outside single quotes, plus `~` at the beginning of a word.
+- Environment expansion: `$NAME`, `${NAME}`, and `$?` outside single quotes, plus `~` at the beginning of a word. The last command status is tracked for built-ins `true`, `false`, `test`, and external programs.
 - Environment built-ins: `set NAME VALUE`, `export NAME=VALUE`, `unset NAME...`, `env`, and `printenv`.
 - Quoted arguments and escaped characters; single quotes suppress variable expansion.
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
