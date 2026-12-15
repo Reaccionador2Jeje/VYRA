@@ -42,7 +42,7 @@ fn main() {
             "--interactive" | "-i" => interactive_requested = true,
             "-c" => {
                 let Some(value) = args.next() else {
-                    eprintln!("vysh: -c requires a command string");
+                    eoutln!("vysh: -c requires a command string");
                     std::process::exit(2);
                 };
                 command = Some(value);
@@ -50,13 +50,13 @@ fn main() {
             }
             "--" => break,
             value if value.starts_with('-') => {
-                eprintln!("vysh: unknown option: {value}");
-                eprintln!("Try 'vysh --help' for usage.");
+                eoutln!("vysh: unknown option: {value}");
+                eoutln!("Try 'vysh --help' for usage.");
                 std::process::exit(2);
             }
             value => {
-                eprintln!("vysh: unexpected argument: {value}");
-                eprintln!("Try 'vysh --help' for usage.");
+                eoutln!("vysh: unexpected argument: {value}");
+                eoutln!("Try 'vysh --help' for usage.");
                 std::process::exit(2);
             }
         }
@@ -78,7 +78,7 @@ fn main() {
 }
 
 fn print_help() {
-    println!(
+    outln!(
         "VYSH {VERSION}\n\
          Usage: vysh [OPTIONS]\n\
          \n\
@@ -155,7 +155,7 @@ fn run_builtin(words: &[String]) -> bool {
         "help" => renderer::help(),
         "version" => renderer::info(&format!("vysh {VERSION}")),
         "pwd" => match env::current_dir() {
-            Ok(path) => println!("{}", path.display()),
+            Ok(path) => outln!("{}", path.display()),
             Err(error) => renderer::error(&format!("cannot read current directory: {error}")),
         },
         "cd" => {
@@ -172,7 +172,7 @@ fn run_builtin(words: &[String]) -> bool {
                             if let Some(old) = old { env::set_var("OLDPWD", old); }
                             if let Ok(now) = env::current_dir() { env::set_var("PWD", now); }
                             if words.get(1).is_some_and(|value| value == "-") {
-                                println!("{}", env::current_dir().unwrap_or_default().display());
+                                outln!("{}", env::current_dir().unwrap_or_default().display());
                             }
                         }
                         Err(error) => renderer::error(&format!("cd: {path}: {error}")),
@@ -181,7 +181,7 @@ fn run_builtin(words: &[String]) -> bool {
                 }
             }
         }
-        "echo" => println!("{}", words[1..].join(" ")),
+        "echo" => outln!("{}", words[1..].join(" ")),
         "clear" => renderer::clear(),
         "vysh" => renderer::welcome(VERSION),
         "art" => render_vaf(include_str!("../examples/welcome.vaf")),
@@ -302,7 +302,7 @@ fn print_environment() {
     let mut entries: Vec<_> = env::vars().collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     for (name, value) in entries {
-        println!("{name}={value}");
+        outln!("{name}={value}");
     }
 }
 
@@ -320,34 +320,34 @@ fn describe_commands(names: &[String]) {
 
     for name in names {
         if is_builtin(name) {
-            println!("{name} is a VYSH built-in");
+            outln!("{name} is a VYSH built-in");
         } else if let Some(path) = resolve_executable(name) {
-            println!("{name} is {}", path.display());
+            outln!("{name} is {}", path.display());
         } else {
-            println!("{name}: not found");
+            outln!("{name}: not found");
         }
     }
 }
 
 fn list_shells() {
-    println!("Available login shells (/etc/shells):");
+    outln!("Available login shells (/etc/shells):");
     match fs::read_to_string("/etc/shells") {
         Ok(contents) => {
             for line in contents.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with('#')) {
-                println!("  {line}");
+                outln!("  {line}");
             }
         }
         Err(error) => renderer::error(&format!("cannot read /etc/shells: {error}")),
     }
-    println!("\nUse: default-shell SHELL");
-    println!("Temporary session: switch-shell SHELL");
+    outln!("\nUse: default-shell SHELL");
+    outln!("Temporary session: switch-shell SHELL");
 }
 
 fn set_default_shell(requested: Option<&str>) {
     let Some(requested) = requested else {
-        println!("Current login shell: {}", env::var("SHELL").unwrap_or_else(|_| "(unknown)".into()));
-        println!("Usage: default-shell SHELL");
-        println!("Examples: default-shell vysh | default-shell bash | default-shell zsh");
+        outln!("Current login shell: {}", env::var("SHELL").unwrap_or_else(|_| "(unknown)".into()));
+        outln!("Usage: default-shell SHELL");
+        outln!("Examples: default-shell vysh | default-shell bash | default-shell zsh");
         return;
     };
 
@@ -362,8 +362,8 @@ fn set_default_shell(requested: Option<&str>) {
 
     if !allowed {
         renderer::error(&format!("{path_text} is not registered in /etc/shells"));
-        println!("An administrator must register it first. For VYSH, run:");
-        println!("  sudo sh register-shell.sh");
+        outln!("An administrator must register it first. For VYSH, run:");
+        outln!("  sudo sh register-shell.sh");
         return;
     }
 
@@ -383,7 +383,7 @@ fn switch_shell(requested: Option<&str>) {
         renderer::error(&format!("shell not found: {requested}"));
         return;
     };
-    println!("Starting {}. Type 'exit' to return to VYSH.", path.display());
+    outln!("Starting {}. Type 'exit' to return to VYSH.", path.display());
     match Command::new(&path).stdin(Stdio::inherit()).stdout(Stdio::inherit()).stderr(Stdio::inherit()).status() {
         Ok(status) if status.success() => {}
         Ok(status) => renderer::status(status.code().unwrap_or(1)),
@@ -436,7 +436,7 @@ fn update_vysh(args: &[String]) {
             }
             value => {
                 renderer::error(&format!("update: unknown option: {value}"));
-                println!("Usage: update [--check] [--channel alpha|stable]");
+                outln!("Usage: update [--check] [--channel alpha|stable]");
                 return;
             }
         }
@@ -465,11 +465,11 @@ fn update_vysh(args: &[String]) {
     };
 
     if check_only {
-        println!("Installed VYSH version: {VERSION}");
-        println!("Update channel: Alpha (main)");
-        println!("Installation prefix: {}", prefix.display());
-        println!("The Alpha channel tracks GitHub main. Run 'update' to fetch and rebuild the latest source.");
-        println!("Version numbers may stay unchanged between development commits.");
+        outln!("Installed VYSH version: {VERSION}");
+        outln!("Update channel: Alpha (main)");
+        outln!("Installation prefix: {}", prefix.display());
+        outln!("The Alpha channel tracks GitHub main. Run 'update' to fetch and rebuild the latest source.");
+        outln!("Version numbers may stay unchanged between development commits.");
         return;
     }
 
@@ -505,7 +505,7 @@ fn update_vysh(args: &[String]) {
         }
     }
 
-    println!("Updating VYSH Alpha from GitHub...");
+    outln!("Updating VYSH Alpha from GitHub...");
     let result = Command::new("sh").arg(&script).arg("--prefix").arg(prefix).status();
     let _ = fs::remove_dir_all(&temp_dir);
     match result {
