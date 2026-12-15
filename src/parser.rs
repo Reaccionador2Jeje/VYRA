@@ -225,9 +225,6 @@ pub fn split_control(input: &str) -> Result<Vec<CommandPart>, String> {
     if quote.is_some() {
         return Err("syntax error: unmatched quote".to_owned());
     }
-    if escaped {
-        current.push('\\');
-    }
     if !current.trim().is_empty() {
         parts.push(CommandPart { source: current.trim().to_owned(), gate: next_gate });
     } else if !parts.is_empty() && next_gate != Gate::Always {
