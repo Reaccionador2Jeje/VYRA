@@ -3,7 +3,14 @@
 set -eu
 
 BRANCH="main"
-PREFIX="${PREFIX:-$HOME/.local}"
+if [ -n "${PREFIX:-}" ]; then
+  DEFAULT_PREFIX=$PREFIX
+elif [ -n "${TERMUX_VERSION:-}" ]; then
+  DEFAULT_PREFIX=$PREFIX
+else
+  DEFAULT_PREFIX="$HOME/.local"
+fi
+PREFIX="$DEFAULT_PREFIX"
 TMP_DIR=""
 
 usage() {
@@ -14,7 +21,7 @@ Usage:
   install.sh [--prefix PATH] [--branch BRANCH] [--help]
 
 Environment:
-  PREFIX   Installation prefix (default: ~/.local)
+  PREFIX   Installation prefix (default: $PREFIX on Termux, ~/.local on Linux)
 
 Examples:
   sh install.sh
