@@ -49,7 +49,7 @@ pub fn prompt<W: Write>(out: &mut W, cwd: &Path) {
 /// Data-producing commands deliberately bypass this helper to preserve their bytes.
 pub fn output(message: &str) {
     for (index, line) in message.lines().enumerate() {
-        let marker = if index == 0 { "◆" } else { "│" };
+        let marker = if index == 0 { "╭─" } else { "│ " };
         println!("  {} {}", ansi::rgb(marker, 100, 210, 255), ansi::rgb(line, 220, 225, 240));
     }
     if message.is_empty() {
