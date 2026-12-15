@@ -22,7 +22,6 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
 - **Full-screen TUI:** keyboard-driven Command Atlas for browsing commands and their descriptions; it remains a shell utility, not a graphical editor.
-- **Drawing Studio:** movable cursor, six TrueColor palette entries, brush and line tools, erase/clear, and VAF export to `vysh-drawing.vaf`.
 - Unit tests for parser, canvas clipping/drawing, and VAF validation.
 
 ## Install VYSH Alpha
