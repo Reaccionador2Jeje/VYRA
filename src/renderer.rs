@@ -60,7 +60,9 @@ pub fn help() {
     println!("  {}  identify a built-in or external command", ansi::rgb("type COMMAND...", 120, 210, 255));
     println!("  {}  set a persistent environment variable", ansi::rgb("set NAME VALUE", 120, 210, 255));
     println!("  {}  remove environment variables", ansi::rgb("unset NAME...", 120, 210, 255));
-    println!("  {}  list environment variables", ansi::rgb("env", 120, 210, 255));
+    println!("  {}  list environment variables", ansi::rgb("env / printenv / export", 120, 210, 255));
+    println!("  {}  execute a VYSH script file", ansi::rgb("source FILE  |  . FILE", 120, 210, 255));
+    println!("  {}  read a line into a variable", ansi::rgb("read NAME", 120, 210, 255));
     println!("  {}  list files (-a, -l)", ansi::rgb("ls [-al] [PATH]", 120, 210, 255));
     println!("  {}  read files / reverse lines", ansi::rgb("cat|tac FILE...", 120, 210, 255));
     println!("  {}  show first/last lines", ansi::rgb("head|tail [-n N] [FILE]", 120, 210, 255));
