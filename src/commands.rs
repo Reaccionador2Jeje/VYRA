@@ -305,9 +305,9 @@ fn directory_size(path: &Path, depth: usize) -> u64 {
     fs::read_dir(path).map(|entries| entries.flatten().map(|entry| directory_size(&entry.path(), depth + 1)).sum()).unwrap_or(0)
 }
 fn cmd_du(args: &[String]) {
-    let paths: Vec<&String> = args.iter().filter(|a| !a.starts_with('-')).collect();
-    let paths = if paths.is_empty() { vec![&".".to_owned()] } else { paths };
-    for path in paths { println!("{:>12}  {}", directory_size(Path::new(path), 0), path); }
+    let paths: Vec<String> = args.iter().filter(|a| !a.starts_with('-')).cloned().collect();
+    let paths = if paths.is_empty() { vec![".".to_owned()] } else { paths };
+    for path in &paths { println!("{:>12}  {}", directory_size(Path::new(path), 0), path); }
 }
 fn cmd_ps() {
     #[cfg(target_os = "linux")]
