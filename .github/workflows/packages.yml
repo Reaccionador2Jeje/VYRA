@@ -37,10 +37,10 @@ jobs:
         with:
           targets: ${{ matrix.rust_target }}
 
-      - name: Install package builders
+      - name: Install system package builders
         run: |
-          cargo install cargo-deb --locked
-          cargo install cargo-generate-rpm --locked
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev rpm
 
       - name: Build optimized VYSH
         run: cargo build --release --target ${{ matrix.rust_target }}
@@ -50,13 +50,40 @@ jobs:
           mkdir -p dist
           install -Dm755 "target/${{ matrix.rust_target }}/release/vysh" target/release/vysh
 
+      - name: Determine package version
+        run: |
+          VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+          test -n "$VERSION"
+          echo "VYSH_VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Build Debian package
         run: |
-          cargo deb --no-build --output "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.deb_arch }}.deb"
+          PKGROOT="$PWD/dist/deb-root"
+          mkdir -p "$PKGROOT/DEBIAN" "$PKGROOT/usr/bin" "$PKGROOT/usr/share/doc/vysh"
+          install -m755 target/release/vysh "$PKGROOT/usr/bin/vysh"
+          install -m644 README.md LICENSE "$PKGROOT/usr/share/doc/vysh/"
+          cat > "$PKGROOT/DEBIAN/control" <<EOF
+          Package: vysh
+          Version: $VYSH_VERSION
+          Section: shells
+          Priority: optional
+          Architecture: ${{ matrix.deb_arch }}
+          Maintainer: AtDev
+          Description: VYSH independent command shell
+           A terminal-first command shell with a visual terminal language.
+          EOF
+          dpkg-deb --build --root-owner-group "$PKGROOT" "dist/vysh_${VYSH_VERSION}_${{ matrix.deb_arch }}.deb"
+          rm -rf "$PKGROOT"
 
       - name: Build RPM package
         run: |
-          cargo generate-rpm --output "dist/vysh-${GITHUB_REF_NAME#v}-1.${{ matrix.rpm_arch }}.rpm"
+          mkdir -p rpmbuild/SOURCES
+          install -m755 target/release/vysh rpmbuild/SOURCES/vysh
+          rpmbuild --define "_topdir $PWD/rpmbuild" \
+            --define "version $VYSH_VERSION" \
+            --define "release 1" \
+            -bb packaging/rpm/vysh.spec
+          install -m644 rpmbuild/RPMS/${{ matrix.rpm_arch }}/vysh-*.rpm dist/
 
       - name: Build portable archive
         run: |
