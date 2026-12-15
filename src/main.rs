@@ -138,6 +138,8 @@ fn run_line(line: &str) {
 
     if !run_builtin(&words) {
         run_external(&words);
+    } else if !matches!(words[0].as_str(), "true" | "false" | "test" | "[") {
+        env::set_var("VYSH_STATUS", "0");
     }
 }
 
