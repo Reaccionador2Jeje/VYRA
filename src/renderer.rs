@@ -66,7 +66,9 @@ pub fn help() {
     println!("  {}  show first/last lines", ansi::rgb("head|tail [-n N] [FILE]", 120, 210, 255));
     println!("  {}  count lines, words and bytes", ansi::rgb("wc [FILE]", 120, 210, 255));
     println!("  {}  create, copy, move and remove files", ansi::rgb("mkdir touch cp mv rm rmdir", 120, 210, 255));
-    println!("  {}  inspect paths and directories", ansi::rgb("tree stat realpath basename dirname", 120, 210, 255));
+    println!("  {}  inspect paths and directories", ansi::rgb("tree find stat file realpath basename dirname", 120, 210, 255));
+    println!("  {}  links and disk usage", ansi::rgb("ln du", 120, 210, 255));
+    println!("  {}  live system diagnostics", ansi::rgb("ps free uptime", 120, 210, 255));
     println!("  {}  search and transform text", ansi::rgb("grep sort uniq cut", 120, 210, 255));
     println!("  {}  system and identity information", ansi::rgb("whoami hostname uname id", 120, 210, 255));
     println!("  {}  command lookup and environment", ansi::rgb("which printenv export", 120, 210, 255));
