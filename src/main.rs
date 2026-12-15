@@ -172,6 +172,11 @@ fn switch_shell(requested: Option<&str>) {
 }
 
 fn resolve_executable(name: &str) -> Option<PathBuf> {
+    if name == "vysh" {
+        if let Ok(current) = env::current_exe() {
+            return Some(current);
+        }
+    }
     let candidate = Path::new(name);
     if candidate.components().count() > 1 {
         return candidate.is_file().then(|| candidate.to_path_buf());
