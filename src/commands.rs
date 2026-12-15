@@ -1,3 +1,5 @@
+macro_rules! outln { ($($arg:tt)*) => {{ crate::renderer::output(&format!($($arg)*)); }}; }
+
 use std::{
     collections::VecDeque,
     env,
@@ -94,7 +96,7 @@ pub fn run(words: &[String]) -> bool {
         "realpath" => cmd_realpath(args),
         "readlink" => cmd_readlink(args),
         "which"|"whereis" => cmd_which(args),
-        "whoami" => println!("{}", env::var("USER").or_else(|_| env::var("USERNAME")).unwrap_or_else(|_| "unknown".into())),
+        "whoami" => outln!("{}", env::var("USER").or_else(|_| env::var("USERNAME")).unwrap_or_else(|_| "unknown".into())),
         "hostname" => cmd_hostname(),
         "uname" => cmd_uname(args),
         "id" => cmd_id(),
@@ -123,7 +125,7 @@ pub fn run(words: &[String]) -> bool {
     true
 }
 
-fn err(message: impl std::fmt::Display) { eprintln!("vysh: {message}"); }
+fn err(message: impl std::fmt::Display) { crate::renderer::error(&message.to_string()); }
 fn usage(message: &str) { err(format!("usage: {message}")); }
 fn input_lines(path: Option<&String>) -> io::Result<Vec<String>> {
     let mut text = String::new();
