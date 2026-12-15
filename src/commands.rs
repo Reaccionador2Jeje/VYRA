@@ -107,7 +107,7 @@ pub fn run(words: &[String]) -> bool {
         "seq" => cmd_seq(args),
         "sleep" => cmd_sleep(args),
         "true" => {},
-        "false" => eprintln!("vysh: false (status 1)"),
+        "false" => {},
         "test"|"[" => cmd_test(&words[1..], words[0] == "["),
         "mktemp" => cmd_mktemp(args),
         "command" => cmd_command(args),
@@ -168,12 +168,29 @@ fn cmd_head_tail(args:&[String], head:bool) {
     while i<args.len(){if args[i]=="-n" {i+=1;if let Some(n)=args.get(i){count=n.parse().unwrap_or(10);}else{usage("head|tail [-n COUNT] [FILE]");return;}}else if let Some(n)=args[i].strip_prefix("-"){if let Ok(v)=n.parse(){count=v;}else{file=Some(args[i].clone());}}else{file=Some(args[i].clone());}i+=1;}
     match input_lines(file.as_ref()) {Ok(lines)=>{let selected:Vec<_>=if head{lines.into_iter().take(count).collect()}else{let start=lines.len().saturating_sub(count);lines.into_iter().skip(start).collect()};for line in selected{println!("{line}");}},Err(e)=>err(e)}
 }
-fn cmd_wc(args:&[String]) {
-    let mut lines=0usize;let mut words=0usize;let mut bytes=0usize;let mut files=Vec::new();
-    for arg in args { if arg.starts_with('-') {continue;} files.push(arg); }
-    if files.is_empty(){files.push(&"-".to_owned());}
-    for path in files {let content=if *path=="-"{let mut s=String::new();if io::stdin().read_to_string(&mut s).is_err(){continue;}s}else{match fs::read_to_string(path){Ok(s)=>s,Err(e)=>{err(format!("wc: {path}: {e}"));continue;}}};lines+=content.lines().count();words+=content.split_whitespace().count();bytes+=content.len();println!("{:>8} {:>8} {:>8} {}",content.lines().count(),content.split_whitespace().count(),content.len(),path);}
-    if args.len()>1 {println!("{lines:>8} {words:>8} {bytes:>8} total");}
+fn cmd_wc(args: &[String]) {
+    let files: Vec<&str> = args.iter().filter(|a| !a.starts_with('-')).map(String::as_str).collect();
+    if files.is_empty() {
+        let mut content = String::new();
+        if io::stdin().read_to_string(&mut content).is_ok() { print_wc("-", &content); }
+        return;
+    }
+    let mut totals = (0usize, 0usize, 0usize);
+    for path in &files {
+        match fs::read_to_string(path) {
+            Ok(content) => {
+                let counts = print_wc(path, &content);
+                totals.0 += counts.0; totals.1 += counts.1; totals.2 += counts.2;
+            }
+            Err(error) => err(format!("wc: {path}: {error}")),
+        }
+    }
+    if files.len() > 1 { println!("{:>8} {:>8} {:>8} total", totals.0, totals.1, totals.2); }
+}
+fn print_wc(path: &str, content: &str) -> (usize, usize, usize) {
+    let counts = (content.lines().count(), content.split_whitespace().count(), content.len());
+    println!("{:>8} {:>8} {:>8} {path}", counts.0, counts.1, counts.2);
+    counts
 }
 fn cmd_mkdir(args:&[String]) {
     let mut parents=false;let mut paths=Vec::new();for a in args{if a=="-p"||a=="--parents"{parents=true;}else{paths.push(a);}}
@@ -227,7 +244,7 @@ fn cmd_seq(args:&[String]){if args.is_empty()||args.len()>3{usage("seq [FIRST [I
 fn cmd_sleep(args:&[String]){if args.len()!=1{usage("sleep SECONDS");return;}match args[0].parse::<f64>(){Ok(n)if n>=0.0&&n.is_finite()&&n<=86400.0=>thread::sleep(Duration::from_secs_f64(n)),_=>err("sleep: expected seconds between 0 and 86400")}}
 fn cmd_test(args:&[String],bracket:bool){let args=if bracket&&args.last().is_some_and(|s|s=="]"){&args[..args.len()-1]}else{args};let result=match args{[v]=>!v.is_empty(),[op,v]if op=="-e"||op=="-f"||op=="-d"=>{let p=Path::new(v);if op=="-e"{p.exists()}else if op=="-f"{p.is_file()}else{p.is_dir()}},[a,op,b]if op=="="=>a==b,[a,op,b]if op=="!="=>{a!=b},[a,op,b]if op=="-eq"=>a.parse::<i64>().ok()==b.parse::<i64>().ok(),_=>false};if !result{eprintln!("vysh: test: condition is false");}}
 fn cmd_mktemp(args:&[String]){let template=args.first().map(String::as_str).unwrap_or("vysh.XXXXXX");let path=Path::new(template);let parent=path.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));let name=path.file_name().unwrap_or_default().to_string_lossy();for n in 0..1000{let candidate=parent.join(name.replace("XXXXXX",&format!("{:06}",std::process::id().wrapping_add(n))));match OpenOptions::new().write(true).create_new(true).open(&candidate){Ok(_)=>{println!("{}",candidate.display());return;},Err(e)if e.kind()==io::ErrorKind::AlreadyExists=>continue,Err(e)=>{err(e);return;}}}err("mktemp: could not allocate unique file")}
-fn cmd_command(args:&[String]){if args.len()==2&&args[0]=="-v"{if find_executable(&args[1]).is_some(){println!("{} is external",args[1]);}else{err(format!("{}: not found",args[1]));}}else if let Some(name)=args.first(){err(format!("command: use '{name}' directly; command -v is supported"));}else{usage("command -v NAME");}}
+fn cmd_command(args:&[String]){if args.len()==2&&args[0]=="-v"{if is_builtin(&args[1]){println!("{} is a VYSH built-in",args[1]);}else if find_executable(&args[1]).is_some(){println!("{} is external",args[1]);}else{err(format!("{}: not found",args[1]));}}else if let Some(name)=args.first(){err(format!("command: use '{name}' directly; command -v is supported"));}else{usage("command -v NAME");}}
 
 #[cfg(test)]
 mod tests {
