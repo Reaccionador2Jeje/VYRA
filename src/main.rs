@@ -42,7 +42,7 @@ fn main() {
             "--interactive" | "-i" => interactive_requested = true,
             "-c" => {
                 let Some(value) = args.next() else {
-                    eoutln!("vysh: -c requires a command string");
+                    eprintln!("vysh: -c requires a command string");
                     std::process::exit(2);
                 };
                 command = Some(value);
@@ -50,13 +50,13 @@ fn main() {
             }
             "--" => break,
             value if value.starts_with('-') => {
-                eoutln!("vysh: unknown option: {value}");
-                eoutln!("Try 'vysh --help' for usage.");
+                eprintln!("vysh: unknown option: {value}");
+                eprintln!("Try 'vysh --help' for usage.");
                 std::process::exit(2);
             }
             value => {
-                eoutln!("vysh: unexpected argument: {value}");
-                eoutln!("Try 'vysh --help' for usage.");
+                eprintln!("vysh: unexpected argument: {value}");
+                eprintln!("Try 'vysh --help' for usage.");
                 std::process::exit(2);
             }
         }
