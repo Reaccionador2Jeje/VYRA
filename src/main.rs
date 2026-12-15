@@ -13,26 +13,79 @@ use std::process::{Command, Stdio};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn main() {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let argv0 = env::args_os().next().unwrap_or_default();
+    let invoked_as_login_shell = Path::new(&argv0)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with('-'));
 
-    if args.first().map(String::as_str) == Some("--version") || args.first().map(String::as_str) == Some("-V") {
-        println!("vysh {VERSION}");
-        return;
-    }
-    if args.first().map(String::as_str) == Some("--help") || args.first().map(String::as_str) == Some("-h") {
-        println!("VYSH {VERSION}\nUsage: vysh [-i] [-c COMMAND]\n       vysh --version\n\n-c COMMAND  Execute one command\n-i          Start interactive mode");
-        return;
-    }
-    if args.first().map(String::as_str) == Some("-c") {
-        if args.len() < 2 {
-            eprintln!("vysh: -c requires a command string");
-            std::process::exit(2);
+    let mut interactive_requested = false;
+    let mut command: Option<String> = None;
+    let mut login_mode = invoked_as_login_shell;
+    let mut args = env::args().skip(1);
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("vysh {VERSION}");
+                return;
+            }
+            "--help" | "-h" => {
+                print_help();
+                return;
+            }
+            "--login" | "-l" => login_mode = true,
+            "--interactive" | "-i" => interactive_requested = true,
+            "-c" => {
+                let Some(value) = args.next() else {
+                    eprintln!("vysh: -c requires a command string");
+                    std::process::exit(2);
+                };
+                command = Some(value);
+                break;
+            }
+            "--" => break,
+            value if value.starts_with('-') => {
+                eprintln!("vysh: unknown option: {value}");
+                eprintln!("Try 'vysh --help' for usage.");
+                std::process::exit(2);
+            }
+            value => {
+                eprintln!("vysh: unexpected argument: {value}");
+                eprintln!("Try 'vysh --help' for usage.");
+                std::process::exit(2);
+            }
         }
-        run_line(&args[1]);
+    }
+
+    if login_mode {
+        env::set_var("VYSH_LOGIN", "1");
+    }
+
+    if let Some(command) = command {
+        run_line(&command);
+        if interactive_requested {
+            interactive();
+        }
         return;
     }
 
     interactive();
+}
+
+fn print_help() {
+    println!(
+        "VYSH {VERSION}\n\
+         Usage: vysh [OPTIONS]\n\
+         \n\
+         -i, --interactive  Start an interactive session\n\
+         -l, --login        Mark this as a login-shell session\n\
+         -c COMMAND         Execute one command string\n\
+         -h, --help         Show this help\n\
+         -V, --version      Show version\n\
+         \n\
+         Login shells may also invoke VYSH with an argv0 beginning with '-'."
+    );
 }
 
 fn interactive() {
@@ -42,13 +95,21 @@ fn interactive() {
 
     loop {
         renderer::prompt(&mut stdout, &env::current_dir().unwrap_or_else(|_| PathBuf::from("?")));
-        if stdout.flush().is_err() { break; }
+        if stdout.flush().is_err() {
+            break;
+        }
 
         let mut line = String::new();
         match stdin.read_line(&mut line) {
-            Ok(0) => { renderer::goodbye(); break; }
+            Ok(0) => {
+                renderer::goodbye();
+                break;
+            }
             Ok(_) => {}
-            Err(error) => { renderer::error(&format!("input error: {error}")); continue; }
+            Err(error) => {
+                renderer::error(&format!("input error: {error}"));
+                continue;
+            }
         }
         run_line(&line);
     }
@@ -56,20 +117,32 @@ fn interactive() {
 
 fn run_line(line: &str) {
     let line = line.trim();
-    if line.is_empty() { return; }
+    if line.is_empty() {
+        return;
+    }
 
     let words = match parser::tokenize(line) {
         Ok(words) => words,
-        Err(message) => { renderer::error(&message); return; }
+        Err(message) => {
+            renderer::error(&message);
+            return;
+        }
     };
-    if words.is_empty() { return; }
+    if words.is_empty() {
+        return;
+    }
 
-    if !run_builtin(&words) { run_external(&words); }
+    if !run_builtin(&words) {
+        run_external(&words);
+    }
 }
 
 fn run_builtin(words: &[String]) -> bool {
     match words[0].as_str() {
-        "exit" | "quit" => { renderer::goodbye(); std::process::exit(0); }
+        "exit" | "quit" => {
+            renderer::goodbye();
+            std::process::exit(0);
+        }
         "help" => renderer::help(),
         "version" => renderer::info(&format!("vysh {VERSION}")),
         "pwd" => match env::current_dir() {
@@ -104,9 +177,48 @@ fn run_builtin(words: &[String]) -> bool {
         "shells" => list_shells(),
         "default-shell" => set_default_shell(words.get(1).map(String::as_str)),
         "switch-shell" => switch_shell(words.get(1).map(String::as_str)),
+        "type" => describe_commands(&words[1..]),
         _ => return false,
     }
     true
+}
+
+fn is_builtin(name: &str) -> bool {
+    matches!(
+        name,
+        "exit"
+            | "quit"
+            | "help"
+            | "version"
+            | "pwd"
+            | "cd"
+            | "echo"
+            | "clear"
+            | "vysh"
+            | "art"
+            | "vaf"
+            | "shells"
+            | "default-shell"
+            | "switch-shell"
+            | "type"
+    )
+}
+
+fn describe_commands(names: &[String]) {
+    if names.is_empty() {
+        renderer::error("usage: type COMMAND...");
+        return;
+    }
+
+    for name in names {
+        if is_builtin(name) {
+            println!("{name} is a VYSH built-in");
+        } else if let Some(path) = resolve_executable(name) {
+            println!("{name} is {}", path.display());
+        } else {
+            println!("{name}: not found");
+        }
+    }
 }
 
 fn list_shells() {
@@ -200,7 +312,8 @@ fn render_vaf(source: &str) {
 
 fn run_external(words: &[String]) {
     let mut command = Command::new(&words[0]);
-    command.args(&words[1..])
+    command
+        .args(&words[1..])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit());
@@ -208,7 +321,9 @@ fn run_external(words: &[String]) {
     match command.status() {
         Ok(status) => {
             if let Some(code) = status.code() {
-                if code != 0 { renderer::status(code); }
+                if code != 0 {
+                    renderer::status(code);
+                }
             }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
