@@ -114,7 +114,11 @@ mod tests {
     #[test] fn missing_variables_expand_to_empty() {
         assert_eq!(tokenize_with("echo $MISSING", |_| None).unwrap(), vec!["echo", ""]);
     }
-    #[test] fn expands_last_command_status() {\n        let words = tokenize_with("echo $?", |key| (key == "VYSH_STATUS").then(|| "7".to_owned())).unwrap();\n        assert_eq!(words, vec!["echo", "7"]);\n    }\n    #[test] fn expands_home() {
+    #[test]
+    fn expands_last_command_status() {
+        let words = tokenize_with("echo $?", |key| (key == "VYSH_STATUS").then(|| "7".to_owned())).unwrap();
+        assert_eq!(words, vec!["echo", "7"]);
+    }\n    #[test] fn expands_home() {
         assert_eq!(tokenize_with("cd ~/docs", |_| Some("/home/test".to_owned())).unwrap(), vec!["cd", "/home/test/docs"]);
     }
 }
