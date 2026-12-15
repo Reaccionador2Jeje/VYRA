@@ -39,6 +39,7 @@ pub fn tokenize(input: &str) -> Result<Vec<String>, String> {
                 current.push(ch);
                 started = true;
             }
+            (Some(_), _) => current.push(ch),
         }
     }
 
