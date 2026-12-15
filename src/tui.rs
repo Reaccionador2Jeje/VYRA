@@ -1,6 +1,6 @@
 use crossterm::{
     cursor,
-    event::{self, Event, KeyCode},
+    event::{self, Event, KeyCode, KeyModifiers},
     execute, queue,
     style::{Color, Print, ResetColor, SetForegroundColor},
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
@@ -26,91 +26,68 @@ impl Drop for Screen {
     }
 }
 
-const COMMANDS: &[(&str, &str, &str, &str)] = &[
-    ("help", "Reference", "Show the complete VYSH command reference.", "help"),
-    ("pwd", "Navigation", "Print the current working directory.", "pwd"),
-    ("cd", "Navigation", "Change the current directory.", "cd"),
-    ("ls", "Files", "List directory entries with VYSH styling.", "ls -la"),
-    ("tree", "Files", "Display a directory as an ASCII tree.", "tree"),
-    ("find", "Files", "Search directory trees by name or type.", "find ."),
-    ("grep", "Text", "Search README.md for TODO markers.", "grep TODO README.md"),
-    ("history", "Session", "Browse the saved command history.", "history"),
-    ("alias", "Session", "Create and inspect command shortcuts.", "alias"),
-    ("ps", "System", "Inspect processes on supported systems.", "ps"),
-    ("free", "System", "Display memory information.", "free"),
-    ("uptime", "System", "Display system uptime.", "uptime"),
-    ("art", "Visual", "Render the built-in VYSH ASCII composition.", "art"),
-    ("vaf FILE", "Visual", "Render the bundled VYSH Art Format example.", "vaf examples/welcome.vaf"),
-    ("update", "System", "Update the VYSH installation.", "update"),
-    ("version", "Reference", "Show the installed VYSH version.", "version"),
-    ("clear", "Visual", "Clear the terminal display.", "clear"),
-    ("whoami", "System", "Show the current account name.", "whoami"),
-];
-
-pub fn launch() -> io::Result<Option<String>> {
-    let _screen = Screen::enter()?;
-    let mut out = stdout();
-    let mut selected = 0usize;
-    let mut category = 0usize;
-    let mut selected_command = None;
-    let categories = ["All", "Navigation", "Files", "Text", "Session", "System", "Visual"];
+pub fn launch<F>(mut execute_command: F) -> io::Result<()>
+where
+    F: FnMut(&str),
+{
+    let mut input = String::new();
+    let mut history: Vec<String> = Vec::new();
+    let mut history_index = 0usize;
 
     loop {
-        let (width, height) = terminal::size()?;
-        queue!(out, Clear(ClearType::All), cursor::MoveTo(0, 0))?;
-        write_at(&mut out, 2, 1, "VYSH  /  COMMAND ATLAS", Color::Rgb { r: 100, g: 210, b: 255 })?;
-        write_at(&mut out, 2, 2, "THE ART OF COMMAND  ·  terminal-native shell", Color::Rgb { r: 185, g: 145, b: 255 })?;
-        write_at(&mut out, 2, 4, "← → category    ↑ ↓ select    Enter run command    Q return", Color::Rgb { r: 145, g: 160, b: 185 })?;
+        {
+            let _screen = Screen::enter()?;
+            let mut out = stdout();
+            loop {
+                let (width, height) = terminal::size()?;
+                queue!(out, Clear(ClearType::All), cursor::MoveTo(0, 0))?;
+                write_at(&mut out, 2, 1, "VYSH  /  ATLAS", Color::Rgb { r: 100, g: 210, b: 255 })?;
+                write_at(&mut out, 2, 2, "THE ART OF COMMAND  ·  interactive command canvas", Color::Rgb { r: 185, g: 145, b: 255 })?;
+                write_at(&mut out, 2, 4, "Type any command. Enter to run  ·  ↑↓ history  ·  Ctrl+C / Esc to return", Color::Rgb { r: 145, g: 160, b: 185 })?;
+                write_at(&mut out, 2, 6, "No command catalogue. Your shell, your prompt.", Color::Rgb { r: 115, g: 205, b: 175 })?;
+                let prompt_y = height.saturating_sub(3);
+                write_at(&mut out, 2, prompt_y, "╭─ VYSH", Color::Rgb { r: 170, g: 130, b: 255 })?;
+                let max_input = width.saturating_sub(12) as usize;
+                let shown = if input.chars().count() > max_input {
+                    input.chars().skip(input.chars().count().saturating_sub(max_input)).collect::<String>()
+                } else { input.clone() };
+                write_at(&mut out, 10, prompt_y, &shown, Color::Rgb { r: 235, g: 225, b: 250 })?;
+                write_at(&mut out, 2, height.saturating_sub(1), &format!("{width}x{height}  ·  ATLAS PROMPT"), Color::Rgb { r: 90, g: 110, b: 135 })?;
+                let cursor_x = 10u16.saturating_add(shown.chars().count() as u16).min(width.saturating_sub(1));
+                queue!(out, cursor::MoveTo(cursor_x, prompt_y), cursor::Show)?;
+                out.flush()?;
 
-        let category_name = categories[category];
-        let visible: Vec<_> = COMMANDS.iter().filter(|item| category_name == "All" || item.1 == category_name).collect();
-        if selected >= visible.len() { selected = visible.len().saturating_sub(1); }
-        let mut x = 2u16;
-        for (index, name) in categories.iter().enumerate() {
-            let color = if index == category { Color::Rgb { r: 255, g: 115, b: 195 } } else { Color::Rgb { r: 135, g: 150, b: 175 } };
-            write_at(&mut out, x, 6, &format!("[ {name} ]"), color)?;
-            x = x.saturating_add(name.len() as u16 + 5);
-        }
-
-        let list_height = height.saturating_sub(11) as usize;
-        let start = selected.saturating_sub(list_height.saturating_sub(1));
-        for (row, item) in visible.iter().enumerate().skip(start).take(list_height) {
-            let y = 8 + (row - start) as u16;
-            let active = row == selected;
-            let marker = if active { "▶" } else { "│" };
-            let color = if active { Color::Rgb { r: 255, g: 115, b: 195 } } else { Color::Rgb { r: 115, g: 205, b: 245 } };
-            write_at(&mut out, 4, y, &format!("{marker}  {:<18} {}", item.0, item.1), color)?;
-        }
-
-        let selected_item = visible.get(selected).copied();
-        if let Some(item) = selected_item {
-            let panel_y = height.saturating_sub(4);
-            write_at(&mut out, 2, panel_y, "╭─ COMMAND", Color::Rgb { r: 170, g: 130, b: 255 })?;
-            write_at(&mut out, 4, panel_y.saturating_add(1), &format!("{}  ·  {}  →  {}", item.0, item.2, item.3), Color::Rgb { r: 210, g: 220, b: 235 })?;
-        }
-        write_at(&mut out, 2, height.saturating_sub(1), &format!("{width}x{height}  ·  VYSH COMMAND ATLAS"), Color::Rgb { r: 90, g: 110, b: 135 })?;
-        out.flush()?;
-
-        if event::poll(Duration::from_millis(200))? {
-            if let Event::Key(key) = event::read()? {
+                if !event::poll(Duration::from_millis(200))? { continue; }
+                let Event::Key(key) = event::read()? else { continue; };
                 match key.code {
-                    KeyCode::Char('q') | KeyCode::Esc => break,
-                    KeyCode::Up => selected = selected.saturating_sub(1),
-                    KeyCode::Down => selected = (selected + 1).min(visible.len().saturating_sub(1)),
-                    KeyCode::Left => { category = category.saturating_sub(1); selected = 0; }
-                    KeyCode::Right => { category = (category + 1).min(categories.len() - 1); selected = 0; }
-                    KeyCode::Enter => {
-                        if let Some(item) = visible.get(selected) {
-                            selected_command = Some(item.3.to_owned());
-                            break;
-                        }
+                    KeyCode::Esc => return Ok(()),
+                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Ok(()),
+                    KeyCode::Enter => break,
+                    KeyCode::Char(ch) if !key.modifiers.contains(KeyModifiers::CONTROL) => input.push(ch),
+                    KeyCode::Backspace => { input.pop(); }
+                    KeyCode::Up if !history.is_empty() => {
+                        history_index = history_index.saturating_sub(1);
+                        input = history[history_index].clone();
+                    }
+                    KeyCode::Down if !history.is_empty() => {
+                        history_index = (history_index + 1).min(history.len());
+                        input = history.get(history_index).cloned().unwrap_or_default();
                     }
                     _ => {}
                 }
             }
         }
+
+        let command = input.trim().to_owned();
+        input.clear();
+        if command.is_empty() { continue; }
+        if command == "exit" || command == "quit" { return Ok(()); }
+        history.push(command.clone());
+        history_index = history.len();
+        println!("\n  {} {}", crate::ansi::rgb("╭─", 100, 210, 255), crate::ansi::rgb(&command, 235, 220, 255));
+        execute_command(&command);
+        println!();
     }
-    Ok(selected_command)
 }
 
 fn write_at(out: &mut impl Write, x: u16, y: u16, text: &str, color: Color) -> io::Result<()> {
