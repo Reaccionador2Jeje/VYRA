@@ -181,6 +181,7 @@ fn run_builtin(words: &[String]) -> bool {
         "set" => set_variable(&words[1..]),
         "unset" => unset_variable(&words[1..]),
         "env" => print_environment(),
+        "update" => update_vysh(&words[1..]),
         _ => return false,
     }
     true
@@ -354,6 +355,103 @@ fn render_vaf(source: &str) {
     match vaf::Document::parse(source) {
         Ok(document) => println!("{}", document.render(ansi::enabled())),
         Err(error) => renderer::error(&error),
+    }
+}
+
+
+fn update_vysh(args: &[String]) {
+    let mut channel = "alpha";
+    let mut check_only = false;
+    let mut index = 0;
+    while index < args.len() {
+        match args[index].as_str() {
+            "--check" => check_only = true,
+            "--channel" => {
+                index += 1;
+                let Some(value) = args.get(index) else {
+                    renderer::error("update: --channel requires alpha or stable");
+                    return;
+                };
+                channel = value;
+            }
+            value => {
+                renderer::error(&format!("update: unknown option: {value}"));
+                println!("Usage: update [--check] [--channel alpha|stable]");
+                return;
+            }
+        }
+        index += 1;
+    }
+
+    if channel != "alpha" {
+        renderer::error("the Stable channel has not been published yet; use --channel alpha");
+        return;
+    }
+
+    let executable = match env::current_exe() {
+        Ok(path) => path,
+        Err(error) => {
+            renderer::error(&format!("update: cannot locate current executable: {error}"));
+            return;
+        }
+    };
+    let Some(bin_dir) = executable.parent() else {
+        renderer::error("update: cannot determine installation directory");
+        return;
+    };
+    let Some(prefix) = bin_dir.parent() else {
+        renderer::error("update: cannot determine installation prefix");
+        return;
+    };
+
+    if check_only {
+        println!("Installed VYSH version: {VERSION}");
+        println!("Update channel: Alpha (main)");
+        println!("Installation prefix: {}", prefix.display());
+        println!("The Alpha channel tracks GitHub main. Run 'update' to fetch and rebuild the latest source.");
+        println!("Version numbers may stay unchanged between development commits.");
+        return;
+    }
+
+    let temp_dir = env::temp_dir().join(format!("vysh-update-{}", std::process::id()));
+    if let Err(error) = fs::create_dir_all(&temp_dir) {
+        renderer::error(&format!("update: cannot create temporary directory: {error}"));
+        return;
+    }
+    let script = temp_dir.join("install-vysh.sh");
+    let url = "https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/install.sh";
+
+    let download = if resolve_executable("curl").is_some() {
+        Command::new("curl").args(["-fsSL", url, "-o"]).arg(&script).status()
+    } else if resolve_executable("wget").is_some() {
+        Command::new("wget").args(["-q", url, "-O"]).arg(&script).status()
+    } else {
+        renderer::error("update: install curl or wget first");
+        let _ = fs::remove_dir_all(&temp_dir);
+        return;
+    };
+
+    match download {
+        Ok(status) if status.success() => {}
+        Ok(status) => {
+            renderer::error(&format!("update: installer download failed ({status})"));
+            let _ = fs::remove_dir_all(&temp_dir);
+            return;
+        }
+        Err(error) => {
+            renderer::error(&format!("update: could not download installer: {error}"));
+            let _ = fs::remove_dir_all(&temp_dir);
+            return;
+        }
+    }
+
+    println!("Updating VYSH Alpha from GitHub...");
+    let result = Command::new("sh").arg(&script).arg("--prefix").arg(prefix).status();
+    let _ = fs::remove_dir_all(&temp_dir);
+    match result {
+        Ok(status) if status.success() => renderer::info("Update installed. Start a new VYSH session to use the new binary."),
+        Ok(status) => renderer::error(&format!("update failed ({status})")),
+        Err(error) => renderer::error(&format!("could not run installer: {error}")),
     }
 }
 
