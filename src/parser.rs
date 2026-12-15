@@ -63,7 +63,7 @@ where I: Iterator<Item = char>, F: FnMut(&str) -> Option<String> {
             if closed && valid_name(&name) {
                 output.push_str(&lookup(&name).unwrap_or_default());
             } else {
-                output.push_str("\${");
+                output.push_str("${");
                 output.push_str(&name);
                 if closed { output.push('}'); }
             }
@@ -103,7 +103,7 @@ mod tests {
     }
     #[test] fn rejects_unmatched_quotes() { assert!(tokenize("echo 'unfinished").is_err()); }
     #[test] fn expands_variables() {
-        let words = tokenize_with("echo $USER \"hello \${USER}\"", |key| (key == "USER").then(|| "cris".to_owned())).unwrap();
+        let words = tokenize_with(r#"echo $USER "hello ${USER}""#, |key| (key == "USER").then(|| "cris".to_owned())).unwrap();
         assert_eq!(words, vec!["echo", "cris", "hello cris"]);
     }
     #[test] fn single_quotes_disable_expansion() {
