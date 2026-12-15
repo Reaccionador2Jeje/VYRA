@@ -2,7 +2,14 @@
 # Removes the VYSH executable from the selected prefix.
 set -eu
 
-PREFIX="${PREFIX:-$HOME/.local}"
+if [ -n "${PREFIX:-}" ]; then
+  DEFAULT_PREFIX=$PREFIX
+elif [ -n "${TERMUX_VERSION:-}" ]; then
+  DEFAULT_PREFIX="${PREFIX:-$HOME/.local}"
+else
+  DEFAULT_PREFIX="$HOME/.local"
+fi
+PREFIX=$DEFAULT_PREFIX
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -17,6 +24,11 @@ while [ "$#" -gt 0 ]; do
       exit 2 ;;
   esac
 done
+
+case "$PREFIX" in
+  /*) ;;
+  *) echo "Installation prefix must be an absolute path: $PREFIX" >&2; exit 2 ;;
+esac
 
 TARGET="$PREFIX/bin/vysh"
 if [ -e "$TARGET" ]; then
