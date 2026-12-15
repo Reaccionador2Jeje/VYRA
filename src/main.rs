@@ -155,14 +155,26 @@ fn run_builtin(words: &[String]) -> bool {
             Err(error) => renderer::error(&format!("cannot read current directory: {error}")),
         },
         "cd" => {
-            let destination = words.get(1).cloned().or_else(|| env::var("HOME").ok());
-            match destination {
-                Some(path) => {
-                    if let Err(error) = env::set_current_dir(&path) {
-                        renderer::error(&format!("cd: {path}: {error}"));
-                    }
+            if words.len() > 2 {
+                renderer::error("usage: cd [DIRECTORY]");
+            } else {
+                let old = env::current_dir().ok();
+                let destination = words.get(1).map(String::as_str)
+                    .map(|value| if value == "-" { env::var("OLDPWD").unwrap_or_default() } else { value.to_owned() })
+                    .or_else(|| env::var("HOME").ok());
+                match destination {
+                    Some(path) if !path.is_empty() => match env::set_current_dir(&path) {
+                        Ok(()) => {
+                            if let Some(old) = old { env::set_var("OLDPWD", old); }
+                            if let Ok(now) = env::current_dir() { env::set_var("PWD", now); }
+                            if words.get(1).is_some_and(|value| value == "-") {
+                                println!("{}", env::current_dir().unwrap_or_default().display());
+                            }
+                        }
+                        Err(error) => renderer::error(&format!("cd: {path}: {error}")),
+                    },
+                    _ => renderer::error("cd: HOME or OLDPWD is not set"),
                 }
-                None => renderer::error("cd: HOME is not set"),
             }
         }
         "echo" => println!("{}", words[1..].join(" ")),
