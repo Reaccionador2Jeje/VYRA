@@ -72,7 +72,7 @@ pub fn help() {
     println!("  {}  update VYSH from GitHub Alpha", ansi::rgb("update [--check] [--channel alpha]", 120, 210, 255));
     println!("  {}  render the built-in VAF artwork", ansi::rgb("art", 120, 210, 255));
     println!("  {}  render a VAF document", ansi::rgb("vaf FILE", 120, 210, 255));
-    println!("  {}  open the full-screen command atlas and run a selection", ansi::rgb("atlas / tui", 120, 210, 255));
+    println!("  {}  open the full-screen freeform command prompt", ansi::rgb("atlas / tui", 120, 210, 255));
     println!("  {}  identify a built-in or external command", ansi::rgb("type COMMAND...", 120, 210, 255));
     println!("  {}  set a persistent environment variable", ansi::rgb("set NAME VALUE", 120, 210, 255));
     println!("  {}  remove environment variables", ansi::rgb("unset NAME...", 120, 210, 255));
