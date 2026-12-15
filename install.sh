@@ -2,7 +2,6 @@
 # VYSH Alpha installer — downloads source from GitHub and builds locally.
 set -eu
 
-REPO="https://github.com/Reaccionador2Jeje/VYRA"
 BRANCH="main"
 PREFIX="${PREFIX:-$HOME/.local}"
 TMP_DIR=""
@@ -48,8 +47,6 @@ if [ -n "${TERMUX_VERSION:-}" ]; then
   echo "Platform: Termux"
 elif [ "$(uname -s)" = "Linux" ]; then
   echo "Platform: Linux"
-else
-  echo "Platform: macOS"
 fi
 
 for tool in tar; do
@@ -132,4 +129,4 @@ case ":$PATH:" in
     ;;
 esac
 echo "Run: vysh"
-echo "Uninstall: sh uninstall.sh --prefix \"$PREFIX\" (from a downloaded VYRA source tree)"
+echo "Uninstall: curl -fsSL https://raw.githubusercontent.com/Reaccionador2Jeje/VYRA/main/uninstall.sh | sh"
