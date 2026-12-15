@@ -77,7 +77,92 @@ where I: Iterator<Item = char>, F: FnMut(&str) -> Option<String> {
             output.push_str(&lookup(&name).unwrap_or_default());
         }
         Some('?') => { chars.next(); output.push_str(&lookup("VYSH_STATUS").unwrap_or_else(|| "0".to_owned())); }
-        Some('
+        Some(' => { output.push('$'); output.push(other); chars.next(); }
+        None => output.push('$'),
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(ch) if ch == '_' || ch.is_ascii_alphabetic())
+        && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tokenize, tokenize_with};
+
+    #[test] fn splits_simple_arguments() {
+        assert_eq!(tokenize("echo hello world").unwrap(), vec!["echo", "hello", "world"]);
+    }
+    #[test] fn keeps_quoted_spaces() {
+        assert_eq!(tokenize("echo \"hello world\"").unwrap(), vec!["echo", "hello world"]);
+    }
+    #[test] fn keeps_empty_quoted_argument() {
+        assert_eq!(tokenize("echo ''").unwrap(), vec!["echo", ""]);
+    }
+    #[test] fn rejects_unmatched_quotes() { assert!(tokenize("echo 'unfinished").is_err()); }
+    #[test] fn expands_variables() {
+        let words = tokenize_with(r#"echo $USER "hello ${USER}""#, |key| (key == "USER").then(|| "cris".to_owned())).unwrap();
+        assert_eq!(words, vec!["echo", "cris", "hello cris"]);
+    }
+    #[test] fn single_quotes_disable_expansion() {
+        let words = tokenize_with("echo '$USER'", |key| Some(format!("value-{key}"))).unwrap();
+        assert_eq!(words, vec!["echo", "$USER"]);
+    }
+    #[test] fn missing_variables_expand_to_empty() {
+        assert_eq!(tokenize_with("echo $MISSING", |_| None).unwrap(), vec!["echo", ""]);
+    }
+    #[test]
+    fn expands_last_command_status() {
+        let words = tokenize_with("echo $?", |key| (key == "VYSH_STATUS").then(|| "7".to_owned())).unwrap();
+        assert_eq!(words, vec!["echo", "7"]);
+    }\n    #[test] fn expands_home() {
+        assert_eq!(tokenize_with("cd ~/docs", |_| Some("/home/test".to_owned())).unwrap(), vec!["cd", "/home/test/docs"]);
+    }
+}
+) => { chars.next(); output.push_str(&std::process::id().to_string()); }
+        Some(other) => { output.push('$'); output.push(other); chars.next(); }
+        None => output.push('$'),
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    matches!(chars.next(), Some(ch) if ch == '_' || ch.is_ascii_alphabetic())
+        && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{tokenize, tokenize_with};
+
+    #[test] fn splits_simple_arguments() {
+        assert_eq!(tokenize("echo hello world").unwrap(), vec!["echo", "hello", "world"]);
+    }
+    #[test] fn keeps_quoted_spaces() {
+        assert_eq!(tokenize("echo \"hello world\"").unwrap(), vec!["echo", "hello world"]);
+    }
+    #[test] fn keeps_empty_quoted_argument() {
+        assert_eq!(tokenize("echo ''").unwrap(), vec!["echo", ""]);
+    }
+    #[test] fn rejects_unmatched_quotes() { assert!(tokenize("echo 'unfinished").is_err()); }
+    #[test] fn expands_variables() {
+        let words = tokenize_with(r#"echo $USER "hello ${USER}""#, |key| (key == "USER").then(|| "cris".to_owned())).unwrap();
+        assert_eq!(words, vec!["echo", "cris", "hello cris"]);
+    }
+    #[test] fn single_quotes_disable_expansion() {
+        let words = tokenize_with("echo '$USER'", |key| Some(format!("value-{key}"))).unwrap();
+        assert_eq!(words, vec!["echo", "$USER"]);
+    }
+    #[test] fn missing_variables_expand_to_empty() {
+        assert_eq!(tokenize_with("echo $MISSING", |_| None).unwrap(), vec!["echo", ""]);
+    }
+    #[test] fn expands_home() {
+        assert_eq!(tokenize_with("cd ~/docs", |_| Some("/home/test".to_owned())).unwrap(), vec!["cd", "/home/test/docs"]);
+    }
+}
+) => { chars.next(); output.push_str(&std::process::id().to_string()); }
         Some(other) => { output.push('$'); output.push(other); chars.next(); }
         None => output.push('$'),
     }
