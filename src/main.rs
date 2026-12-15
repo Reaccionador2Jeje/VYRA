@@ -211,6 +211,9 @@ fn is_builtin(name: &str) -> bool {
             | "set"
             | "unset"
             | "env"
+            | "update"
+            | "tui"
+            | "draw"
     )
 }
 
