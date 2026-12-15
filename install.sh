@@ -49,7 +49,7 @@ ARCH=$(uname -m)
 case "$ARCH" in
   x86_64|amd64) ASSET_ARCH=x86_64 ;;
   aarch64|arm64) ASSET_ARCH=aarch64 ;;
-  *) echo "Unsupported CPU architecture: $ARCH (supported: x86_64, aarch64)." >&2; exit 1 ;;
+  *) ASSET_ARCH=source-only; SOURCE_MODE=1 ;;
 esac
 
 if [ -n "${TERMUX_VERSION:-}" ]; then SOURCE_MODE=1; fi
@@ -62,8 +62,11 @@ fi
 
 # GNU-linked release binaries are not compatible with Alpine's musl libc.
 case "$DISTRO_ID" in
-  alpine) SOURCE_MODE=1 ;;
+  alpine|nixos|guix) SOURCE_MODE=1 ;;
 esac
+for musl_loader in /lib/ld-musl-*.so.1 /usr/lib/ld-musl-*.so.1; do
+  if [ -e "$musl_loader" ]; then SOURCE_MODE=1; break; fi
+done
 
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/vysh-install.XXXXXX")
 cleanup() { [ -z "$TMP_DIR" ] || [ ! -d "$TMP_DIR" ] || rm -rf "$TMP_DIR"; }
