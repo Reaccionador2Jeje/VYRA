@@ -97,11 +97,10 @@ jobs:
           mkdir -p "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin"
           install -m755 target/release/vysh "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin/vysh"
           install -m644 README.md LICENSE "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/"
-          tar -C dist -czf "dist/vysh-linux-${{ matrix.archive_arch }}.tar.gz" "vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}"
+          tar -czf "dist/vysh-linux-${{ matrix.archive_arch }}.tar.gz" -C dist "vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}"
 
       - name: Generate SHA256 checksums
         run: |
-          cd dist
           cd dist
           sha256sum "vysh-linux-${{ matrix.archive_arch }}.tar.gz" > "vysh-linux-${{ matrix.archive_arch }}.tar.gz.sha256"
           sha256sum *.deb *.rpm > "SHA256SUMS-${{ matrix.archive_arch }}"
