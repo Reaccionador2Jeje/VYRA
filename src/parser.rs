@@ -157,3 +157,92 @@ mod tests {
         assert_eq!(tokenize_with("cd ~/docs", |_| Some("/home/test".to_owned())).unwrap(), vec!["cd", "/home/test/docs"]);
     }
 }
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    Always,
+    OnSuccess,
+    OnFailure,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CommandPart {
+    pub source: String,
+    pub gate: Gate,
+}
+
+/// Split a command line on ;, && and || while preserving quoted or escaped operators.
+pub fn split_control(input: &str) -> Result<Vec<CommandPart>, String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut chars = input.chars().peekable();
+    let mut next_gate = Gate::Always;
+
+    while let Some(ch) = chars.next() {
+        if escaped {
+            current.push(ch);
+            escaped = false;
+            continue;
+        }
+        if ch == '\\\\' && quote != Some('\'') {
+            current.push(ch);
+            escaped = true;
+            continue;
+        }
+        if let Some(active) = quote {
+            current.push(ch);
+            if ch == active {
+                quote = None;
+            }
+            continue;
+        }
+        match ch {
+            '\'' | '"' => {
+                quote = Some(ch);
+                current.push(ch);
+            }
+            ';' => {
+                push_part(&mut parts, &mut current, next_gate)?;
+                next_gate = Gate::Always;
+            }
+            '&' if chars.peek() == Some(&'&') => {
+                chars.next();
+                push_part(&mut parts, &mut current, next_gate)?;
+                next_gate = Gate::OnSuccess;
+            }
+            '|' if chars.peek() == Some(&'|') => {
+                chars.next();
+                push_part(&mut parts, &mut current, next_gate)?;
+                next_gate = Gate::OnFailure;
+            }
+            _ => current.push(ch),
+        }
+    }
+
+    if quote.is_some() {
+        return Err("syntax error: unmatched quote".to_owned());
+    }
+    if escaped {
+        current.push('\\\\');
+    }
+    if !current.trim().is_empty() {
+        parts.push(CommandPart { source: current.trim().to_owned(), gate: next_gate });
+    } else if !parts.is_empty() && next_gate != Gate::Always {
+        return Err("syntax error: expected command after control operator".to_owned());
+    }
+    Ok(parts)
+}
+
+fn push_part(parts: &mut Vec<CommandPart>, current: &mut String, gate: Gate) -> Result<(), String> {
+    let source = current.trim();
+    if source.is_empty() {
+        return Err("syntax error: missing command before control operator".to_owned());
+    }
+    parts.push(CommandPart { source: source.to_owned(), gate });
+    current.clear();
+    Ok(())
+}
+
