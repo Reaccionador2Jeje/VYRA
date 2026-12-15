@@ -90,12 +90,12 @@ jobs:
           mkdir -p "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin"
           install -m755 target/release/vysh "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/bin/vysh"
           install -m644 README.md LICENSE "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}/"
-          tar -C dist -czf "dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}.tar.gz" "vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}"
+          tar -C dist -czf "$PWD/dist/vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}.tar.gz" "vysh-${GITHUB_REF_NAME#v}-${{ matrix.archive_arch }}"
 
       - name: Generate SHA256 checksums
         run: |
           cd dist
-          sha256sum * > "SHA256SUMS-${{ matrix.archive_arch }}"
+          sha256sum *.deb *.rpm *.tar.gz > "SHA256SUMS-${{ matrix.archive_arch }}"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
