@@ -11,7 +11,9 @@ VYSH (the `vysh` executable) is an independent command shell, not a theme or wra
 - External program execution through the operating system.
 - Shell startup flags: `-i`, `-l` / `--login`, `-c`, `--help`, and `--version`.
 - `type COMMAND...` to identify VYSH built-ins and executables found through `PATH`.
-- Quoted arguments and escaped characters.
+- Environment expansion: `$NAME` and `${NAME}` outside single quotes, plus `~` at the beginning of a word.
+- Environment built-ins: `set NAME VALUE`, `unset NAME...`, and `env`.
+- Quoted arguments and escaped characters; single quotes suppress variable expansion.
 - TrueColor ANSI output with `NO_COLOR` and dumb-terminal fallback.
 - **VYSH Canvas:** bounded character grid, text placement, box drawing, clipping, and RGB foreground colors.
 - **VAF 0.1:** line-oriented visual document format with canvas, text, and box elements.
@@ -127,6 +129,6 @@ Run a VAF file with `vaf path/to/file.vaf`; run the built-in showcase with `art`
 - Canvas: Unicode width handling, fills, lines, and layout helpers.
 - Renderer: terminal capability detection and graceful resize handling.
 - TUI: full-screen interactive terminal applications.
-- Shell language: variables, expressions, pipelines, redirects, scripting, job control, and completion.
+- Shell language: expressions, pipelines, redirects, scripting, job control, and completion. Basic environment variable expansion is now implemented.
 
 VYSH is terminal-first. A desktop environment is outside the project scope.
