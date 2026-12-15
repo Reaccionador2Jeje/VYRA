@@ -98,8 +98,16 @@ else
   ASSET="vysh-linux-$ASSET_ARCH.tar.gz"
   BASE_URL="https://github.com/$REPO/releases/latest/download"
   echo "Downloading prebuilt VYSH for Linux/$ASSET_ARCH..."
-  curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET" -o "$TMP_DIR/$ASSET"
-  curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET.sha256" -o "$TMP_DIR/$ASSET.sha256"
+  if ! curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET" -o "$TMP_DIR/$ASSET"; then
+    echo "No published VYSH binary release for Linux/$ASSET_ARCH was found." >&2
+    echo "The prebuilt installer will work after the first tagged binary release." >&2
+    echo "For now, install Rust/Cargo and run: curl -fsSL https://raw.githubusercontent.com/$REPO/main/install.sh | sh -s -- --source" >&2
+    exit 1
+  fi
+  if ! curl -fL --retry 2 --connect-timeout 15 "$BASE_URL/$ASSET.sha256" -o "$TMP_DIR/$ASSET.sha256"; then
+    echo "The release checksum is missing; refusing to install an unverified binary." >&2
+    exit 1
+  fi
 
   if command -v sha256sum >/dev/null 2>&1; then
     (cd "$TMP_DIR" && sha256sum -c "$ASSET.sha256")
